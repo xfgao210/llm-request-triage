@@ -106,6 +106,7 @@ class Request:
     input_tokens: int
     output_tokens: int   # Ground truth — NEVER exposed to schedulers
     slo_deadline: float  # Absolute time: arrival_time + slo_budget
+    prompt: str | None = field(default=None, repr=False)
 
     # ---- mutable state (written by the simulator engine) ----
     state: RequestState = field(default=RequestState.QUEUED)
@@ -159,12 +160,14 @@ class Request:
             obj, "output_tokens", getattr(obj, "true_output_tokens", None)
         )
         deadline = getattr(obj, "slo_deadline", getattr(obj, "deadline_s", None))
+        prompt = getattr(obj, "prompt", None)
         return cls(
             request_id=request_id,
             arrival_time=arrival,
             input_tokens=input_tokens,
             output_tokens=output_tokens,
             slo_deadline=deadline,
+            prompt=prompt,
         )
 
     @property
@@ -180,4 +183,5 @@ class Request:
             input_tokens=self.input_tokens,
             output_tokens=self.output_tokens,
             slo_deadline=self.slo_deadline,
+            prompt=self.prompt,
         )
