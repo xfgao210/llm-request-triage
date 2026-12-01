@@ -13,3 +13,17 @@ tmp/
 /BurstGPT_3.csv
 /data/burstgpt3/
 /results/traffic_analysis/
+
+# Keep compact experiment evidence in Git; full request traces remain in local archives.
+/results/real-training-*/results/*.json
+!/results/real-training-*/results/status.json
+!/results/real-training-*/results/provenance.json
+/results/real-training-*/results/*.metrics.txt
+/results/real-training-*/[0-9]*.json
+/results/real-training-*/*.metrics.txt
+/results/real-training-*/training.log
+/results/real-training-*/config.json
+/results/real-training-*/recovery-diagnostic.json
+/results/real-training-*/recovery-check.log
+/results/real-backend-*/probe.json
+/training-bundle.tar.gz

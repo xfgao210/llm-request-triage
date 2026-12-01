@@ -10,7 +10,10 @@ from .observation import FULL_FEATURE_NAMES as FEATURES
 
 class DQN:
     def __init__(self, seed=0, hidden=32, learning_rate=0.001, gamma=0.99, device="cpu",
-                 discount_mode="decision", discount_time_unit_s=1.0):
+                 discount_mode="decision", discount_time_unit_s=1.0, feature_names=None):
+        self.feature_names = tuple(FEATURES if feature_names is None else feature_names)
+        if not self.feature_names or len(set(self.feature_names)) != len(self.feature_names):
+            raise ValueError("Feature names must be nonempty and unique")
         if isinstance(hidden, bool) or not isinstance(hidden, int) or hidden < 1:
             raise ValueError("hidden must be a positive integer")
         if not np.isfinite(learning_rate) or learning_rate <= 0:
@@ -27,7 +30,7 @@ class DQN:
         self.discount_mode = discount_mode
         self.discount_time_unit_s = discount_time_unit_s
         self.params = {
-            "w1": self.rng.normal(0, np.sqrt(2 / len(FEATURES)), (len(FEATURES), hidden)),
+            "w1": self.rng.normal(0, np.sqrt(2 / len(self.feature_names)), (len(self.feature_names), hidden)),
             "b1": np.zeros(hidden),
             "w2": self.rng.normal(0, np.sqrt(1 / hidden), (hidden, len(ACTIONS))),
             "b2": np.zeros(len(ACTIONS)),
@@ -137,6 +140,8 @@ class DQN:
         return float(loss)
 
     def save(self, path, metadata):
+        if metadata.get("features") != list(self.feature_names):
+            raise ValueError("Checkpoint features must match this model")
         saved = dict(metadata, learner_config=dict(
             learning_rate=self.learning_rate, gamma=self.gamma,
             discount_mode=self.discount_mode, discount_time_unit_s=self.discount_time_unit_s,
@@ -144,13 +149,14 @@ class DQN:
         np.savez(path, **self.params, metadata=json.dumps(saved, sort_keys=True))
 
     @classmethod
-    def load(cls, path, *, device="cpu"):
+    def load(cls, path, *, device="cpu", feature_names=None):
         with np.load(path, allow_pickle=False) as data:
             metadata = json.loads(data["metadata"].item())
-            if metadata["features"] != list(FEATURES) or metadata["actions"] != [a.value for a in ACTIONS]:
+            expected_features = list(FEATURES if feature_names is None else feature_names)
+            if metadata["features"] != expected_features or metadata["actions"] != [a.value for a in ACTIONS]:
                 raise ValueError("Checkpoint observation or action schema does not match")
             agent = metadata.get("learner_config", metadata.get("config", {}).get("agent", {}))
-            model = cls(hidden=data["b1"].size, device=device,
+            model = cls(hidden=data["b1"].size, device=device, feature_names=expected_features,
                         **{k: agent[k] for k in ("learning_rate", "gamma", "discount_mode", "discount_time_unit_s") if k in agent})
             for key, expected in model.params.items():
                 value = data[key]
@@ -162,12 +168,12 @@ class DQN:
 
 
 class ReplayBuffer:
-    def __init__(self, capacity, seed, *, include_elapsed_time=False):
+    def __init__(self, capacity, seed, *, include_elapsed_time=False, feature_count=None):
         self.capacity = capacity
         self.cursor = self.size = 0
         self.rng = np.random.default_rng(seed)
         self.include_elapsed_time = include_elapsed_time
-        self.states = np.zeros((capacity, len(FEATURES)), dtype=np.float32)
+        self.states = np.zeros((capacity, len(FEATURES) if feature_count is None else feature_count), dtype=np.float32)
         self.next_states = np.zeros_like(self.states)
         self.actions = np.zeros(capacity, dtype=np.int64)
         self.rewards = np.zeros(capacity)

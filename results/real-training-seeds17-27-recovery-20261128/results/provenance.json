@@ -1,0 +1,125 @@
+{
+  "features": [
+    "candidate_slack_ratio",
+    "candidate_wait_ratio",
+    "input_tokens_log",
+    "queue_length_log",
+    "queue_min_slack_ratio",
+    "queue_mean_slack_ratio",
+    "client_inflight_fraction",
+    "recent_rps_scaled",
+    "reference_rps_scaled",
+    "burst_ratio_scaled",
+    "candidate_defers_fraction",
+    "remaining_drop_allowance",
+    "observed_completion_latency_ratio",
+    "observed_error_fraction",
+    "episode_progress"
+  ],
+  "actions": [
+    "admit",
+    "defer",
+    "drop"
+  ],
+  "environment": "real_vllm_admission_v1",
+  "plan_sha256": "4e4a00b19e0b857ce93a81ef5b7dbe5c4b2cb0186aeb6f34f9ef5390419f4d3c",
+  "learning_backend": "numpy_cpu",
+  "qwen_weights_frozen": true,
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "model_revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+  "plan": {
+    "schema_version": 1,
+    "source_sha256": "2299986a07388aa303ec2c41d1131e756db650a39ed6ef9dfe7cc3d7f9a43b8f",
+    "processed_sha256": "e2f16bde14cf271705d989b6bf0774defffb4f3a3b1cdd4132487be4028e9b7f",
+    "manifest_sha256": "796bd434a2910bfd994aec30502f9b9e2c9f0c4f216974f4d9bef2cafb11f494",
+    "test_previously_used": true,
+    "seeds": [
+      17,
+      27
+    ],
+    "train_multipliers": [
+      1,
+      4,
+      8
+    ],
+    "evaluation_multipliers": [
+      1,
+      8
+    ],
+    "slo_s": 5.0,
+    "max_inflight": 32,
+    "max_model_len": 24576,
+    "dqn_episodes": 18,
+    "selector_episodes": 12,
+    "continuation": {
+      "completed_seed": 7,
+      "parent_plan_sha256": "e600f98db407d35a08a51ead4ec5ad26d650f19b71609858e52a7c92f9eb7112",
+      "remaining_seeds": [
+        17,
+        27
+      ],
+      "protocol_unchanged": false,
+      "parent_archive_sha256": "b6ee12865039f999ac2068be77e10a64403f261030689da9499afbf1bbd3d561",
+      "completed_seeds": {
+        "17": {
+          "path": "inherited/seed17"
+        }
+      },
+      "discarded_partial_seed27": true,
+      "client_keepalive_timeout_s": 1.0,
+      "transport_reason": "Prevent idle pool reuse racing the vLLM 5-second server keepalive; no request retries",
+      "confirm_seed7_8x": {
+        "path": "inherited/seed7",
+        "primary_8x_result": true,
+        "reason": "Evaluate all three selected seeds with the same stabilized client transport; retain original seed7 scores as historical evidence",
+        "checkpoints_sha256": {
+          "dqn-seed7-best.npz": "3a11441bc23baf3de98e8edb319e8941e24adbdbb4aa28779c146ab60c9e6ccb",
+          "selector-seed7-best.npz": "3e901fd54af561eb1335634536c45f8dd8d3438669f6e9fd902c6c215c50b901"
+        }
+      },
+      "learning_and_workload_protocol_unchanged": true,
+      "transport_configuration_changed": true
+    }
+  },
+  "synthetic_token_prompts": true,
+  "requested_lengths_from_trace": true,
+  "drop_cap": "floor(arrivals_so_far/20)",
+  "rewards": {
+    "on_time": 1.0,
+    "late_or_error": -1.0,
+    "drop": -0.2,
+    "defer_per_second": -0.02
+  },
+  "min_mode_dwell_s": 2.0,
+  "test_previously_used": true,
+  "client_keepalive_timeout_s": 1.0,
+  "continuation": {
+    "completed_seed": 7,
+    "parent_plan_sha256": "e600f98db407d35a08a51ead4ec5ad26d650f19b71609858e52a7c92f9eb7112",
+    "remaining_seeds": [
+      17,
+      27
+    ],
+    "protocol_unchanged": false,
+    "parent_archive_sha256": "b6ee12865039f999ac2068be77e10a64403f261030689da9499afbf1bbd3d561",
+    "completed_seeds": {
+      "17": {
+        "path": "inherited/seed17"
+      }
+    },
+    "discarded_partial_seed27": true,
+    "client_keepalive_timeout_s": 1.0,
+    "transport_reason": "Prevent idle pool reuse racing the vLLM 5-second server keepalive; no request retries",
+    "confirm_seed7_8x": {
+      "path": "inherited/seed7",
+      "primary_8x_result": true,
+      "reason": "Evaluate all three selected seeds with the same stabilized client transport; retain original seed7 scores as historical evidence",
+      "checkpoints_sha256": {
+        "dqn-seed7-best.npz": "3a11441bc23baf3de98e8edb319e8941e24adbdbb4aa28779c146ab60c9e6ccb",
+        "selector-seed7-best.npz": "3e901fd54af561eb1335634536c45f8dd8d3438669f6e9fd902c6c215c50b901"
+      }
+    },
+    "learning_and_workload_protocol_unchanged": true,
+    "transport_configuration_changed": true
+  }
+}

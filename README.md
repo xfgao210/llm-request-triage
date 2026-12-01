@@ -3,6 +3,20 @@
 COMS E6998-007 project. Shared BurstGPT ingestion, scheduling, iteration-level
 simulation, and lifecycle-based evaluation.
 
+## Real-backend results and reproduction
+
+See the [results notebook](notebooks/dynamic_switching_results.ipynb) for completed
+simulation and V100 experiments, paired comparisons, limitations, and reproduction
+code. The [three-seed report](results/real-training-three-seeds-20261128/README.md)
+supersedes the earlier single-seed result: learned switching has higher mean 8x
+attainment but substantial variability, and the original burst-switching gain did
+not reproduce. Additional seeds are excluded until their comparisons complete.
+
+The [reproduction kit](repro/real-backend-seed7/README.md) includes saved plans,
+selected checkpoints, artifact checksums, and an optional container recipe.
+Use `--complete` for the current three-seed artifacts. Successful cloud runs used
+a VM environment; the container image has not been built or GPU-validated.
+
 ## Run
 
 Python 3.11+. Baseline runs use the standard library. Run from the repository root:

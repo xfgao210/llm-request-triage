@@ -1,0 +1,11 @@
+**
+!pyproject.toml
+!src/
+!src/**
+!experiments/
+!experiments/*.py
+!repro/
+!repro/real-backend-seed7/
+!repro/real-backend-seed7/**
+**/__pycache__/
+**/*.pyc
