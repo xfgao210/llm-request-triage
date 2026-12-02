@@ -1,0 +1,37 @@
+services:
+  backend:
+    image: llm-triage-seed7:repro
+    build:
+      context: ../..
+      dockerfile: repro/real-backend-seed7/Dockerfile
+    command: ["bash", "repro/real-backend-seed7/serve.sh"]
+    shm_size: 2gb
+    volumes:
+      - model-cache:/root/.cache/huggingface
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 10s
+      timeout: 8s
+      start_period: 600s
+      retries: 12
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+  runner:
+    image: llm-triage-seed7:repro
+    profiles: [tools]
+    volumes:
+      - ../../results/runs/reproduction:/output
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      TRIAGE_BASE_URL: http://backend:8000
+    entrypoint: ["python", "repro/real-backend-seed7/run.py"]
+    command: ["evaluate"]
+volumes:
+  model-cache:

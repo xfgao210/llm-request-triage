@@ -69,7 +69,7 @@ def test_reporting_preserves_empty_bins_and_uses_completion_clock(tmp_path, fini
 def test_continuous_notebook_code_compiles():
     from pathlib import Path
     path = Path(__file__).resolve().parents[1] / "notebooks/colab_burstgpt3_continuous_first_test.ipynb"
-    notebook = json.loads(path.read_text())
+    notebook = json.loads(path.read_text(encoding="utf-8"))
     for cell in notebook["cells"]:
         if cell["cell_type"] == "code":
             compile("".join(cell["source"]), cell["id"], "exec")

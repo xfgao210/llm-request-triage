@@ -1,0 +1,38 @@
+{
+  "state": "complete",
+  "completed": true,
+  "plan_sha256": "e600f98db407d35a08a51ead4ec5ad26d650f19b71609858e52a7c92f9eb7112",
+  "deadline": "2026-11-26T11:35:36.119343+00:00",
+  "seeds": [
+    7
+  ],
+  "last_episode": "0069-frozen_test-s7-burst",
+  "episodes": 69,
+  "last_summary": {
+    "arrivals": 10435,
+    "completed": 10047,
+    "errors": 0,
+    "drops": 388,
+    "on_time": 6384,
+    "attainment": 0.6117872544321993,
+    "goodput_rps": 56.74666666666667,
+    "p95_latency_s": 8.331622723999317,
+    "p95_ttft_s": 8.038555531999009,
+    "reward": 2053.984999989504,
+    "elapsed_s": 116.88914719099921,
+    "stage": "frozen_test",
+    "policy": "burst",
+    "seed": 7,
+    "episode": 0,
+    "split": "test",
+    "window": "peak-heavy",
+    "multiplier": 8,
+    "mode_decisions": [
+      114069,
+      14249
+    ],
+    "learning_updates": 0,
+    "mean_loss": null
+  },
+  "updated_at": "2026-11-26T10:17:05.255719+00:00"
+}
