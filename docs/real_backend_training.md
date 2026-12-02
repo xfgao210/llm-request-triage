@@ -1,12 +1,12 @@
 # Training admission policies on the real backend
 
-The [complete three-seed report](../results/real-training-three-seeds-20261128/README.md)
-supersedes the earlier single-run performance conclusion. Burst switching did
-not reproduce its earlier gain. Primary 8x means were 16.22% FCFS, 11.67% DQN,
-9.50% burst switching, and 22.43% learned switching, with substantial variation.
-The report documents checkpoint reuse, fresh seed-27 training, the idle-connection
-fix, and fresh seed-7 8x confirmation. Use the reproduction kit's `--complete`
-artifact set for the current three-seed checkpoint comparisons.
+The [final six-seed report](../results/real-training-six-seeds-20261130/README.md)
+supersedes the earlier three-seed conclusion. At 8x, mean attainment is 16.00%
+FCFS, 8.11% DQN, 6.49% burst switching, and 17.44% learned switching. Learned
+switching has worse mean P95 latency and inconsistent gains. Queue, DEFER and
+DROP traces are analyzed in the [diagnostic report](../results/real-switching-diagnostics-20261202/README.md).
+Use `--six-seeds` in the reproduction kit for the final checkpoints. Historical
+three-seed artifacts remain available with `--complete`.
 
 The real-backend training runs train the scheduling policies against actual vLLM requests.
 Qwen weights remain frozen. This is a new experiment; simulator checkpoints are

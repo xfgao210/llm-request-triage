@@ -6,16 +6,17 @@ simulation, and lifecycle-based evaluation.
 ## Real-backend results and reproduction
 
 See the [results notebook](notebooks/dynamic_switching_results.ipynb) for completed
-simulation and V100 experiments, paired comparisons, limitations, and reproduction
-code. The [three-seed report](results/real-training-three-seeds-20261128/README.md)
-supersedes the earlier single-seed result: learned switching has higher mean 8x
-attainment but substantial variability, and the original burst-switching gain did
-not reproduce. Additional seeds are excluded until their comparisons complete.
+simulation and V100 experiments, queue diagnostics, limitations, and reproduction
+code. The [final six-seed report](results/real-training-six-seeds-20261130/README.md)
+finds 17.44% mean 8x SLO attainment for learned switching versus 16.00% for FCFS,
+with worse mean P95 latency and inconsistent gains. Burst switching averages
+6.49%. Dynamic switching has not shown a stable advantage.
 
 The [reproduction kit](repro/real-backend-seed7/README.md) includes saved plans,
 selected checkpoints, artifact checksums, and an optional container recipe.
-Use `--complete` for the current three-seed artifacts. Successful cloud runs used
-a VM environment; the container image has not been built or GPU-validated.
+Use `--six-seeds` for the final results; `--complete` retains the historical
+three-seed artifacts. Successful cloud runs used a VM environment; the container
+image has not been built or GPU-validated.
 
 ## Run
 
@@ -52,9 +53,9 @@ frozen test scenarios, and exports charts and a shareable HTML report.
 For a separate past-feedback-only experiment, use the
 [online adaptation notebook](notebooks/colab_burstgpt3_online_adaptation.ipynb).
 It trains clock-disabled models at mixed arrival loads, then compares all three
-baselines with frozen/adapting DQN at 1×/4×/8× load on short paired windows.
+baselines with frozen/adapting DQN at 1脳/4脳/8脳 load on short paired windows.
 It includes TTFT/coverage metrics, per-policy caching and a unified report.
-The default quick mode runs only the unchanged 8× peak condition with all five
+The default quick mode runs only the unchanged 8脳 peak condition with all five
 policies and one seed; full mode enables the entire configured comparison.
 Quick mode does not thin requests or shorten windows. Shorter, undertrained
 smoke-test training is a separate explicit option.

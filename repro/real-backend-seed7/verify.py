@@ -25,6 +25,14 @@ def verify():
         for seed in full['seeds']:
             for kind in ('dqn','selector'):
                 assert (complete.parent/f'{kind}-seed{seed}-best.npz').is_file()
+    final = root/'artifacts/six-seeds/plan.json'
+    if final.exists():
+        full = json.loads(final.read_text())
+        assert full['seeds'] == [7,17,27,37,47,57]
+        assert full['continuation']['client_keepalive_timeout_s'] == 1.
+        for seed in full['seeds']:
+            for kind in ('dqn','selector'):
+                assert (final.parent/f'{kind}-seed{seed}-best.npz').is_file()
     print(f'Verified {len(manifest)} artifacts; peak-heavy 10,435 requests per replay.')
 
 

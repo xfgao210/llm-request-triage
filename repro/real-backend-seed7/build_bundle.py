@@ -13,10 +13,11 @@ def build(root, output):
         'real_admission.py', 'train_real_backend.py', 'evaluate_real_backend.py',
         'prepare_real_training.py'))
     files.update(root/'experiments'/name for name in (
-        'summarize_real_backend.py','plot_real_backend_summary.py'))
+        'summarize_real_backend.py','plot_real_backend_summary.py','analyze_real_switching.py'))
     files.update(root/'tests'/name for name in (
         'test_real_admission.py', 'test_real_training.py', 'test_real_evaluation.py'))
-    files.update(root/'tests'/name for name in ('test_real_summary.py','test_real_training_restore.py'))
+    files.update(root/'tests'/name for name in ('test_real_summary.py','test_real_training_restore.py',
+                                               'test_real_switching_diagnostics.py','test_reproduction_runner.py'))
     files.update(p for p in (root/'repro/real-backend-seed7').rglob('*')
                  if p.is_file() and '__pycache__' not in p.parts and p.suffix != '.pyc')
     files.update(root/name for name in (
@@ -27,6 +28,14 @@ def build(root, output):
     complete = root/'results/real-training-three-seeds-20261128'
     if complete.exists():
         files.update(p for p in complete.iterdir() if p.is_file())
+    for folder in ('real-training-six-seeds-20261130','real-switching-diagnostics-20261202'):
+        files.update(p for p in (root/'results'/folder).iterdir() if p.is_file())
+    files.add(root/'notebooks/dynamic_switching_results.ipynb')
+    for relative in ('real-backend-v100-20261125/summary.csv',
+                     'traffic8x-peak-standard/summary.csv',
+                     'policy-selector-pressure/kv_only/summary.csv',
+                     'policy-selector-pressure/standard/summary.csv'):
+        files.add(root/'results'/relative)
     manifest = {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
                 for p in sorted(files)}
     head = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=root,

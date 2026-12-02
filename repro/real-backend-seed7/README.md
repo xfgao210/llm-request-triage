@@ -1,6 +1,39 @@
-# Seed 7 real-backend reproduction kit
+# Real-backend reproduction kit
 
-## Complete three-seed update
+## Final six-seed results
+
+Seeds 7, 17, 27, 37, 47, and 57 are complete. The [final report](../../results/real-training-six-seeds-20261130/README.md)
+supersedes the earlier mean gain: learned switching reaches 17.44% attainment at
+8x versus 16.00% for FCFS, while mean P95 latency is worse. Burst switching
+averages 6.49%. The [queue diagnostic](../../results/real-switching-diagnostics-20261202/README.md)
+finds late drops, large admission waits, and a no-switch run that still differs
+from FCFS. No stable advantage has been established.
+
+`artifacts/six-seeds/` contains a portable plan, twelve selected checkpoints,
+source lineage, and final summaries. Parameter arrays are unchanged; exported
+metadata binds checkpoints to the portable plan while retaining original hashes.
+All 40 artifact files are covered by `artifacts.sha256.json`.
+
+```sh
+python repro/real-backend-seed7/verify.py
+bash repro/real-backend-seed7/run-compose.sh smoke --six-seeds --seed 7
+for seed in 7 17 27 37 47 57; do
+  bash repro/real-backend-seed7/run-compose.sh evaluate --six-seeds --seed "$seed"
+done
+
+# Fresh training: one seed per run; the full six-seed training exceeds 10 hours.
+# Set the cloud budget and resource cutoff separately before running.
+bash repro/real-backend-seed7/run-compose.sh train --six-seeds --train-seed 37 --max-hours 4
+```
+
+Each run writes a fresh output directory. Train other seeds in separate runs
+by changing `--train-seed`; native evaluation adds `--multipliers 1 8 --max-hours 2`.
+These are new reproduction attempts, not guarantees of identical outcomes.
+The container image remains unbuilt and GPU-unvalidated. The original directory
+and Docker tag are retained for compatibility. `--complete` selects the historical
+three-seed snapshot; no artifact-set flag selects historical seed 7.
+
+## Historical three-seed update
 
 All three seeds are now complete. The earlier 61.18% burst-switching result did
 not reproduce. See [the complete report](../../results/real-training-three-seeds-20261128/README.md)

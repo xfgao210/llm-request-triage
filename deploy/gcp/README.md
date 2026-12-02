@@ -2,7 +2,7 @@
 
 The completed experiments used one V100-SXM2-16GB with pinned Qwen2.5-0.5B-Instruct
 weights. Start with the [results notebook](../../notebooks/dynamic_switching_results.ipynb),
-[three-seed report](../../results/real-training-three-seeds-20261128/README.md), and
+[six-seed report](../../results/real-training-six-seeds-20261130/README.md), and
 [portable reproduction kit](../../repro/real-backend-seed7/README.md).
 
 ## Scripts

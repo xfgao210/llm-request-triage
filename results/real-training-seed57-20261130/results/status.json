@@ -1,0 +1,38 @@
+{
+  "state": "complete",
+  "completed": true,
+  "plan_sha256": "e1561e3f8c5062db45356f2eacb9054634247b58e84a444e64e62b968f2095a2",
+  "deadline": "2026-12-01T06:13:28.158578+00:00",
+  "seeds": [
+    57
+  ],
+  "last_episode": "0069-frozen_test-s57-fcfs",
+  "episodes": 69,
+  "last_summary": {
+    "arrivals": 10435,
+    "completed": 10435,
+    "errors": 0,
+    "drops": 0,
+    "on_time": 1645,
+    "attainment": 0.15764254911356013,
+    "goodput_rps": 14.622222222222222,
+    "p95_latency_s": 15.670536431000073,
+    "p95_ttft_s": 15.34347610199984,
+    "reward": -8078.825000013345,
+    "elapsed_s": 129.2592735140006,
+    "stage": "frozen_test",
+    "policy": "fcfs",
+    "seed": 57,
+    "episode": 0,
+    "split": "test",
+    "window": "peak-heavy",
+    "multiplier": 8,
+    "mode_decisions": [
+      0,
+      0
+    ],
+    "learning_updates": 0,
+    "mean_loss": null
+  },
+  "updated_at": "2026-12-01T04:45:50.002761+00:00"
+}
