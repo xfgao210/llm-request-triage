@@ -27,3 +27,5 @@ tmp/
 /results/real-training-*/recovery-check.log
 /results/real-backend-*/probe.json
 /training-bundle.tar.gz
+.DS_Store
+.ipynb_checkpoints/

@@ -9,6 +9,8 @@ import zipfile
 
 def build(root, output):
     files = set(root.glob('src/**/*.py'))
+    files.update(root.glob('experiments/*.py'))
+    files.update(root.glob('scripts/**/*.py'))
     files.update(root/'experiments'/name for name in (
         'real_admission.py', 'train_real_backend.py', 'evaluate_real_backend.py',
         'prepare_real_training.py'))
@@ -36,6 +38,12 @@ def build(root, output):
                      'policy-selector-pressure/kv_only/summary.csv',
                      'policy-selector-pressure/standard/summary.csv'):
         files.add(root/'results'/relative)
+    for relative in ('real-backend-v100-20261125/README.md',
+                     'real-training-recovery-diagnostic/README.md',
+                     'real-training-seeds17-27-recovery-20261128/README.md'):
+        files.add(root/'results'/relative)
+    for name in ('kv_pressure_study.md','pressure_policy_selector.md','traffic_8x.md'):
+        files.add(root/'docs'/name)
     manifest = {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
                 for p in sorted(files)}
     head = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=root,

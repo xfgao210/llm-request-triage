@@ -183,6 +183,7 @@ class TriageKernel:
         priority_fn: Optional[Callable[[RequestView], object]] = None,
         arrival_observer: Optional[Callable[[float], None]] = None,
         record_iterations: bool = True,
+        progress_callback: Optional[Callable[["TriageKernel"], None]] = None,
         skip_blocked_admits: bool = False,
         drop_blocked_candidate: Optional[Callable[[RequestView], bool]] = None,
     ) -> None:
@@ -206,6 +207,7 @@ class TriageKernel:
         self._priority_fn = priority_fn
         self._arrival_observer = arrival_observer
         self.record_iterations = bool(record_iterations)
+        self._progress_callback = progress_callback
         self._skip_blocked_admits = skip_blocked_admits
         self._drop_blocked_candidate = drop_blocked_candidate
 
@@ -300,6 +302,9 @@ class TriageKernel:
         shell = copy(self)
         shell._priority_fn = None
         shell._arrival_observer = None
+        # Diagnostic observers may own large replay data or non-copyable state.
+        # Counterfactual branches must not copy or invoke the live replay logger.
+        shell._progress_callback = None
         branch = deepcopy(shell)
         branch._priority_fn = priority_fn
         branch._arrival_observer = arrival_observer
@@ -643,6 +648,10 @@ class TriageKernel:
         while True:
             self._absorb_arrivals()
             self._prune_infeasible_and_expired()
+            # Observational hook, also reached during long decode/drain phases.
+            # It must not mutate kernel state or supply information to policies.
+            if self._progress_callback is not None:
+                self._progress_callback(self)
 
             if not self._should_interleave_decode():
                 self._resume_preempted()
@@ -858,6 +867,7 @@ def simulate(
     estimated_output_tokens: Optional[float] = None,
     service_estimator: Optional[Callable[[int, float], float]] = None,
     record_iterations: bool = True,
+    progress_callback: Optional[Callable[[TriageKernel], None]] = None,
     skip_blocked_admits: bool = False,
     drop_blocked_candidate: Optional[Callable[[RequestView], bool]] = None,
 ) -> SimResult:
@@ -894,6 +904,9 @@ def simulate(
         for policy-visible service time estimation.
     record_iterations:
         Keep a per-iteration trace in ``SimResult.iterations``.
+    progress_callback:
+        Optional diagnostic observer called between simulator iterations. Never
+        used for policy decisions; must not modify state.
     skip_blocked_admits:
         Omit no-op blocked ADMIT callbacks and their decision events for fixed
         policies whose action and priority depend only on each candidate.
@@ -916,6 +929,7 @@ def simulate(
         priority_fn=priority_fn,
         arrival_observer=getattr(callback, "observe_arrival", None),
         record_iterations=record_iterations,
+        progress_callback=progress_callback,
         skip_blocked_admits=skip_blocked_admits,
         drop_blocked_candidate=drop_blocked_candidate,
     )
