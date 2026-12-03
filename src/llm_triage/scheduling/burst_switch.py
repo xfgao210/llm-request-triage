@@ -46,6 +46,14 @@ class BurstSwitchScheduler:
         self.fcfs = FCFSScheduler()
         self.reset_episode()
 
+    @property
+    def rank_by_output_length(self) -> bool:
+        return bool(getattr(self.custom, "rank_by_output_length", False))
+
+    @property
+    def output_length_ranker(self):
+        return getattr(self.custom, "output_length_ranker", None)
+
     def reset_episode(self):
         self.arrivals = deque()
         self.mode = "fcfs"

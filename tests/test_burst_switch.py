@@ -121,3 +121,65 @@ def test_custom_mode_keeps_the_same_order_as_fixed_dqn_for_both_argument_names(k
     assert all(row["slo_attainment"] == attainment for row in rows)
     hybrid = next(row for row in rows if row["policy"] == "switch_dqn")
     assert hybrid["custom_decisions"] > 0
+
+
+def test_burst_switch_forwards_output_length_ranker_to_rl_only():
+    from llm_triage.rl import RLPolicyCallback, scores_to_normalized_ranks
+    from llm_triage.scheduling.policy_selector import SELECTOR_FEATURES, LearnedSwitchScheduler
+
+    seen_obs = []
+
+    class RecordingAdmit:
+        def act(self, obs, mask):
+            seen_obs.append(float(obs[-1]))
+            return 0
+
+    class StubPromptRanker:
+        def rank_requests(self, requests):
+            # Shorter prompt text -> higher score -> rank 0.0 (shortest expected output)
+            return scores_to_normalized_ranks(
+                {r.request_id: -float(len(r.prompt or "")) for r in requests},
+                higher_means_shorter=True,
+            )
+
+    ranker = StubPromptRanker()
+    rl_cb = RLPolicyCallback(RecordingAdmit(), output_length_ranker=ranker)
+    cfg = BurstSwitchConfig(
+        recent_window_s=1.0, reference_window_s=2.0,
+        enter_ratio=2.0, exit_ratio=1.2,
+        min_reference_rps=1.0, min_recent_arrivals=2, min_dwell_s=0.0,
+    )
+    switch = BurstSwitchScheduler(rl_cb, cfg)
+    assert switch.rank_by_output_length is True
+    assert switch.output_length_ranker is ranker
+
+    # Two calm concurrent arrivals at t=0.0 (FCFS mode: "calm_long" arrives before "calm_short"),
+    # then a burst of three concurrent arrivals at t=4.0 (RL custom mode: ranked by prompt ranker).
+    requests = [
+        Request("calm_long", 0.0, 16, 2, 10.0, prompt="x" * 200),
+        Request("calm_short", 0.0, 16, 2, 10.0, prompt="x" * 10),
+        Request("burst_long", 4.0, 16, 2, 14.0, prompt="x" * 300),
+        Request("burst_short", 4.0, 16, 2, 14.0, prompt="x" * 5),
+        Request("burst_mid", 4.0, 16, 2, 14.0, prompt="x" * 100),
+    ]
+    profile = ServiceProfile(prefill_overhead_s=0.01, prefill_quadratic_s=0.0,
+                             decode_rate=1000.0, decode_context_s=0.0)
+    res = simulate(requests, switch, HardwareConfig(max_batch_size=8), profile)
+    decisions = [e.request_id for e in res.events if e.event_type.value == "decision"]
+
+    # Calm arrivals use strict FCFS order (calm_long before calm_short)
+    assert decisions[:2] == ["calm_long", "calm_short"]
+    # Burst arrivals switch to custom RL path and order by ranker (shortest -> mid -> longest)
+    assert decisions[2:] == ["burst_short", "burst_mid", "burst_long"]
+    # RL observation feature[-1] receives real ranks (not all 0.5 default)
+    assert seen_obs[0] < seen_obs[1] < seen_obs[2]
+
+    # LearnedSwitchScheduler inherits forwarding and evaluates tree on FCFS head
+    tree = dict(schema_version=1, features=list(SELECTOR_FEATURES), root=dict(probability=0.0))
+    learned = LearnedSwitchScheduler(rl_cb, tree, config=cfg)
+    assert learned.rank_by_output_length is True
+    assert learned.output_length_ranker is ranker
+    res_learned = simulate(requests, learned, HardwareConfig(max_batch_size=8), profile)
+    assert [e.request_id for e in res_learned.events if e.event_type.value == "decision"][:2] == [
+        "calm_long", "calm_short"
+    ]

@@ -349,12 +349,14 @@ class TriageKernel:
         shell = copy(self)
         shell._priority_fn = None
         shell._arrival_observer = None
+        shell.output_length_ranker = None
         # Diagnostic observers may own large replay data or non-copyable state.
         # Counterfactual branches must not copy or invoke the live replay logger.
         shell._progress_callback = None
         branch = deepcopy(shell)
         branch._priority_fn = priority_fn
         branch._arrival_observer = arrival_observer
+        branch.output_length_ranker = self.output_length_ranker
         if arrivals_before_s is not None:
             branch.requests = [r for r in branch.requests if r.arrival_time < arrivals_before_s]
             branch._pending = [r for r in branch._pending if r.arrival_time < arrivals_before_s]
