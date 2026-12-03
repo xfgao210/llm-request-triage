@@ -93,9 +93,4 @@ class LearnedSwitchScheduler(BurstSwitchScheduler):
                                           custom_probability=probability))
                 self.mode = mode
                 self.last_switch_s = state.now_s
-        self.decisions[self.mode] += 1
-        policy = self.custom if self.mode == "custom" else self.fcfs
-        priority = getattr(policy, "priority", None)
-        candidate = min(state.queue_requests, key=priority) if priority else state.queue_requests[0]
-        decision = policy.decide(replace(state, candidate=candidate))
-        return decision if hasattr(decision, "request_id") else Decision(candidate.request_id, decision)
+        return self._dispatch_active_policy(state)

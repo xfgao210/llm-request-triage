@@ -135,10 +135,19 @@ def test_burst_switch_forwards_output_length_ranker_to_rl_only():
             return 0
 
     class StubPromptRanker:
-        def rank_requests(self, requests):
+        def __init__(self):
+            self.calls = 0
+            self.scored_ids = []
+
+        def score_requests(self, requests):
+            self.calls += 1
+            self.scored_ids.extend(r.request_id for r in requests)
             # Shorter prompt text -> higher score -> rank 0.0 (shortest expected output)
+            return {r.request_id: -float(len(r.prompt or "")) for r in requests}
+
+        def rank_requests(self, requests):
             return scores_to_normalized_ranks(
-                {r.request_id: -float(len(r.prompt or "")) for r in requests},
+                self.score_requests(requests),
                 higher_means_shorter=True,
             )
 
@@ -151,6 +160,7 @@ def test_burst_switch_forwards_output_length_ranker_to_rl_only():
     )
     switch = BurstSwitchScheduler(rl_cb, cfg)
     assert switch.rank_by_output_length is True
+    assert switch.lazy_output_length_ranking is True
     assert switch.output_length_ranker is ranker
 
     # Two calm concurrent arrivals at t=0.0 (FCFS mode: "calm_long" arrives before "calm_short"),
@@ -167,19 +177,29 @@ def test_burst_switch_forwards_output_length_ranker_to_rl_only():
     res = simulate(requests, switch, HardwareConfig(max_batch_size=8), profile)
     decisions = [e.request_id for e in res.events if e.event_type.value == "decision"]
 
-    # Calm arrivals use strict FCFS order (calm_long before calm_short)
+    # Calm arrivals use strict FCFS order and NEVER invoke the ranker
     assert decisions[:2] == ["calm_long", "calm_short"]
-    # Burst arrivals switch to custom RL path and order by ranker (shortest -> mid -> longest)
+    assert "calm_long" not in ranker.scored_ids
+    assert "calm_short" not in ranker.scored_ids
+    # Burst arrivals switch to custom RL path, invoke ranker ONCE for the 3 burst requests,
+    # and order by ranker (shortest -> mid -> longest)
+    assert ranker.calls == 1
+    assert set(ranker.scored_ids) == {"burst_long", "burst_short", "burst_mid"}
     assert decisions[2:] == ["burst_short", "burst_mid", "burst_long"]
-    # RL observation feature[-1] receives real ranks (not all 0.5 default)
-    assert seen_obs[0] < seen_obs[1] < seen_obs[2]
+    # RL observation feature[-1] receives real ranks (0.0, 0.5, 1.0)
+    assert seen_obs == pytest.approx([0.0, 0.5, 1.0])
 
-    # LearnedSwitchScheduler inherits forwarding and evaluates tree on FCFS head
+    # LearnedSwitchScheduler staying in FCFS mode incurs ZERO ranker calls across the entire episode
+    ranker_fcfs = StubPromptRanker()
+    rl_cb_fcfs = RLPolicyCallback(RecordingAdmit(), output_length_ranker=ranker_fcfs)
     tree = dict(schema_version=1, features=list(SELECTOR_FEATURES), root=dict(probability=0.0))
-    learned = LearnedSwitchScheduler(rl_cb, tree, config=cfg)
+    learned = LearnedSwitchScheduler(rl_cb_fcfs, tree, config=cfg)
     assert learned.rank_by_output_length is True
-    assert learned.output_length_ranker is ranker
+    assert learned.lazy_output_length_ranking is True
+    assert learned.output_length_ranker is ranker_fcfs
     res_learned = simulate(requests, learned, HardwareConfig(max_batch_size=8), profile)
+    assert ranker_fcfs.calls == 0
+    assert ranker_fcfs.scored_ids == []
     assert [e.request_id for e in res_learned.events if e.event_type.value == "decision"][:2] == [
         "calm_long", "calm_short"
     ]

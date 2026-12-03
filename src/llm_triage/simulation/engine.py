@@ -209,6 +209,7 @@ class TriageKernel:
         arrival_observer: Optional[Callable[[float], None]] = None,
         rank_by_output_length: bool = False,
         output_length_ranker: Optional[object] = None,
+        lazy_output_length_ranking: bool = False,
         record_iterations: bool = True,
         progress_callback: Optional[Callable[["TriageKernel"], None]] = None,
         skip_blocked_admits: bool = False,
@@ -235,6 +236,7 @@ class TriageKernel:
         self._arrival_observer = arrival_observer
         self.output_length_ranker = output_length_ranker
         self.rank_by_output_length = bool(rank_by_output_length or output_length_ranker is not None)
+        self.lazy_output_length_ranking = bool(lazy_output_length_ranking)
         self.record_iterations = bool(record_iterations)
         self._progress_callback = progress_callback
         self._skip_blocked_admits = skip_blocked_admits
@@ -242,7 +244,9 @@ class TriageKernel:
 
         # Initialized in reset()
         self.requests: List[Request] = []
+        self._requests_by_id: Dict[Union[int, str], Request] = {}
         self._output_length_ranks: Dict[Union[int, str], float] = {}
+        self._lazy_ranker_scores: Dict[Union[int, str], float] = {}
         self.kv = KVCacheManager(self.hw)
         self.now: float = 0.0
         self._pending: List[Request] = []
@@ -280,7 +284,12 @@ class TriageKernel:
             raise ValueError("request_ids must be unique after string normalization")
 
         self.requests = copied
-        if self.output_length_ranker is not None:
+        self._requests_by_id = {r.request_id: r for r in self.requests}
+        self._lazy_ranker_scores = {}
+        if self.lazy_output_length_ranking:
+            # Defer ranker computation until explicitly requested (e.g. on burst RL steps).
+            self._output_length_ranks = {}
+        elif self.output_length_ranker is not None:
             if hasattr(self.output_length_ranker, "rank_requests") and callable(
                 getattr(self.output_length_ranker, "rank_requests")
             ):
@@ -360,6 +369,7 @@ class TriageKernel:
         if arrivals_before_s is not None:
             branch.requests = [r for r in branch.requests if r.arrival_time < arrivals_before_s]
             branch._pending = [r for r in branch._pending if r.arrival_time < arrivals_before_s]
+        branch._requests_by_id = {r.request_id: r for r in branch.requests}
         return branch
 
     def events(self) -> Tuple[LifecycleEvent, ...]:
@@ -601,11 +611,65 @@ class TriageKernel:
             output_length_rank=output_rank,
         )
 
+    def resolve_output_length_ranks(
+        self, request_ids: Sequence[Union[int, str]]
+    ) -> Dict[Union[int, str], float]:
+        """Lazily compute and cache output-length ranks for *request_ids* only.
+
+        Called on demand by dynamic switchers when entering the RL branch so
+        requests handled on the FCFS path incur zero ranker invocations.
+        """
+        if not self.rank_by_output_length or not request_ids:
+            return {rid: self._output_length_ranks.get(rid, 0.5) for rid in request_ids}
+
+        unranked_ids = [
+            rid
+            for rid in dict.fromkeys(request_ids)
+            if rid not in self._output_length_ranks and rid in self._requests_by_id
+        ]
+        if unranked_ids:
+            unranked_reqs = [self._requests_by_id[rid] for rid in unranked_ids]
+            ranker = self.output_length_ranker
+            if ranker is not None:
+                if hasattr(ranker, "score_requests") and callable(
+                    getattr(ranker, "score_requests")
+                ):
+                    new_scores = dict(ranker.score_requests(unranked_reqs))  # type: ignore[attr-defined]
+                    self._lazy_ranker_scores.update(new_scores)
+                    n = len(self._lazy_ranker_scores)
+                    if n == 1:
+                        only_id = next(iter(self._lazy_ranker_scores))
+                        self._output_length_ranks[only_id] = 0.5
+                    else:
+                        oriented = {rid: -float(s) for rid, s in self._lazy_ranker_scores.items()}
+                        sorted_vals = sorted(oriented.values())
+                        for rid, val in oriented.items():
+                            lo = bisect_left(sorted_vals, val)
+                            hi = bisect_right(sorted_vals, val)
+                            mid_rank = lo + 0.5 * (hi - lo - 1)
+                            self._output_length_ranks[rid] = float(mid_rank / (n - 1))
+                elif hasattr(ranker, "rank_requests") and callable(
+                    getattr(ranker, "rank_requests")
+                ):
+                    self._output_length_ranks.update(
+                        dict(ranker.rank_requests(unranked_reqs))  # type: ignore[attr-defined]
+                    )
+                elif callable(ranker):
+                    self._output_length_ranks.update(dict(ranker(unranked_reqs)))
+                else:
+                    raise TypeError(
+                        "output_length_ranker must implement rank_requests(requests) or be callable"
+                    )
+            else:
+                self._output_length_ranks.update(compute_output_length_ranks(unranked_reqs))
+
+        return {rid: self._output_length_ranks.get(rid, 0.5) for rid in request_ids}
+
     def _pick_candidate(self, eligible: Sequence[Request]) -> Request:
         if self._priority_fn is not None:
             prio = self._priority_fn
             return min(eligible, key=lambda r: prio(self._view(r)))
-        if self.rank_by_output_length:
+        if self.rank_by_output_length and not self.lazy_output_length_ranking:
             return min(
                 eligible,
                 key=lambda r: (
@@ -1005,6 +1069,7 @@ def simulate(
         or rank_by_output_length
         or getattr(callback, "rank_by_output_length", False)
     )
+    lazy_rank = bool(effective_rank and getattr(callback, "lazy_output_length_ranking", False))
     kernel = TriageKernel(
         hardware=hardware,
         profile=profile,
@@ -1017,11 +1082,15 @@ def simulate(
         arrival_observer=getattr(callback, "observe_arrival", None),
         rank_by_output_length=effective_rank,
         output_length_ranker=effective_ranker,
+        lazy_output_length_ranking=lazy_rank,
         record_iterations=record_iterations,
         progress_callback=progress_callback,
         skip_blocked_admits=skip_blocked_admits,
         drop_blocked_candidate=drop_blocked_candidate,
     )
+    bind_rank_resolver = getattr(callback, "bind_rank_resolver", None)
+    if bind_rank_resolver is not None:
+        bind_rank_resolver(kernel.resolve_output_length_ranks if lazy_rank else None)
     kernel.reset(workload)
     while not kernel.is_terminal():
         snap = kernel.snapshot()

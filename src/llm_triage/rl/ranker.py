@@ -280,10 +280,10 @@ class Opt125mLTRRanker:
         mid_rank = lo + 0.5 * (hi - lo - 1)
         return score, float(mid_rank / (n - 1))
 
-    def rank_requests(
+    def score_requests(
         self, requests: Sequence[Request]
     ) -> Dict[Union[int, str], float]:
-        """Score all *requests* by their ``.prompt`` text and map to ``[0.0, 1.0]`` ranks."""
+        """Return raw LTR scalar scores keyed by ``request_id`` (higher => shorter output)."""
         if not requests:
             return {}
         missing = [r.request_id for r in requests if not r.prompt]
@@ -294,10 +294,16 @@ class Opt125mLTRRanker:
             )
         prompts = [str(r.prompt) for r in requests]
         scores = self.score_prompts(prompts)
-        return scores_to_normalized_ranks(
-            {r.request_id: score for r, score in zip(requests, scores)},
-            higher_means_shorter=True,
-        )
+        return {r.request_id: score for r, score in zip(requests, scores)}
+
+    def rank_requests(
+        self, requests: Sequence[Request]
+    ) -> Dict[Union[int, str], float]:
+        """Score all *requests* by their ``.prompt`` text and map to ``[0.0, 1.0]`` ranks."""
+        if not requests:
+            return {}
+        scores_by_id = self.score_requests(requests)
+        return scores_to_normalized_ranks(scores_by_id, higher_means_shorter=True)
 
 
 __all__ = [
