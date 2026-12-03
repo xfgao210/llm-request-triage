@@ -23,15 +23,20 @@ from llm_triage.rl import (
     FULL_FEATURE_NAMES,
     ObservationBuilder,
     ObservationConfig,
+    OracleOutputLengthRanker,
+    RANKED_FEATURE_NAMES,
     RLPolicyCallback,
     RewardConfig,
     TriageEnv,
     assert_no_ground_truth_leakage,
     compute_action_mask,
+    kendall_tau,
     resolve_action,
     run_policy,
     sanitize_request_view,
     sanitize_snapshot,
+    scores_to_normalized_ranks,
+    spearman_rho,
 )
 from llm_triage.simulation import (
     Action,
@@ -44,6 +49,7 @@ from llm_triage.simulation import (
     SimState,
     SimulatorExecutor,
     Transition,
+    compute_output_length_ranks,
     simulate,
 )
 
@@ -598,6 +604,110 @@ class TestRewardsAndEpisodeLifecycle(unittest.TestCase):
             syn_results["rl_direct"].summary["completed"],
             syn_results["rl_composite"].summary["completed"],
         )
+
+    def test_output_length_ranking_feature_and_queue_order(self) -> None:
+        # Three concurrent arrivals with identical prompt lengths (64) but different output lengths:
+        # r_long (out=400), r_mid (out=50), r_short (out=5).
+        reqs = [
+            make_req("r_long", arrival=0.0, inp=64, out=400, slo=2.0),
+            make_req("r_mid", arrival=0.0, inp=64, out=50, slo=2.0),
+            make_req("r_short", arrival=0.0, inp=64, out=5, slo=2.0),
+        ]
+        ranks = compute_output_length_ranks(reqs)
+        self.assertAlmostEqual(ranks["r_short"], 0.0)
+        self.assertAlmostEqual(ranks["r_mid"], 0.5)
+        self.assertAlmostEqual(ranks["r_long"], 1.0)
+
+        env = TriageEnv(
+            reqs,
+            hardware=HW,
+            profile=PROFILE,
+            rank_by_output_length=True,
+        )
+        obs, info = env.reset()
+        self.assertEqual(len(_as_list(obs)), len(RANKED_FEATURE_NAMES))
+        self.assertEqual(len(_as_list(obs)), 16)
+        self.assertTrue(env.observation_space.contains(obs))
+
+        # Shortest-output request is selected first, with rank 0.0 as the 16th feature
+        cand = env.observation()
+        assert cand is not None
+        self.assertEqual(cand.request_id, "r_short")
+        self.assertAlmostEqual(cand.output_length_rank, 0.0)
+        self.assertAlmostEqual(_as_list(obs)[-1], 0.0)
+
+        # Admit r_short -> next candidate in same pass should be r_mid (rank 0.5)
+        obs2, _, done, _, _ = env.step(Action.ADMIT)
+        self.assertFalse(done)
+        cand2 = env.observation()
+        assert cand2 is not None
+        self.assertEqual(cand2.request_id, "r_mid")
+        self.assertAlmostEqual(cand2.output_length_rank, 0.5)
+        self.assertAlmostEqual(_as_list(obs2)[-1], 0.5)
+
+        # Admit r_mid -> next candidate should be r_long (rank 1.0)
+        obs3, _, done, _, _ = env.step(Action.ADMIT)
+        self.assertFalse(done)
+        cand3 = env.observation()
+        assert cand3 is not None
+        self.assertEqual(cand3.request_id, "r_long")
+        self.assertAlmostEqual(cand3.output_length_rank, 1.0)
+        self.assertAlmostEqual(_as_list(obs3)[-1], 1.0)
+
+    def test_pluggable_prompt_ranker_and_burstgpt_sample_prompts(self) -> None:
+        from llm_triage.workload.burstgpt_prompts import (
+            build_prompt_workload,
+            load_sample_prompts,
+        )
+
+        # Verify higher_means_shorter orientation (OPT-125M LTR convention)
+        ranks = scores_to_normalized_ranks(
+            {"short": 2.5, "mid": 0.0, "long": -3.0},
+            higher_means_shorter=True,
+        )
+        self.assertAlmostEqual(ranks["short"], 0.0)
+        self.assertAlmostEqual(ranks["mid"], 0.5)
+        self.assertAlmostEqual(ranks["long"], 1.0)
+        self.assertAlmostEqual(kendall_tau([0.0, 0.5, 1.0], [10.0, 50.0, 200.0]), 1.0)
+        self.assertAlmostEqual(spearman_rho([0.0, 0.5, 1.0], [10.0, 50.0, 200.0]), 1.0)
+
+        samples = load_sample_prompts()
+        self.assertGreaterEqual(len(samples), 12)
+        reqs, horizon_s = build_prompt_workload(samples, target_rps=4.0, slo_s=5.0)
+        self.assertEqual(len(reqs), len(samples))
+        self.assertTrue(all(r.prompt and len(r.prompt) > 10 for r in reqs))
+        self.assertGreater(horizon_s, 0.0)
+
+        # Plug a custom prompt-only ranker into TriageEnv & RLPolicyCallback without reading output_tokens
+        class StubPromptRanker:
+            def rank_requests(self, requests):
+                # Higher score for shorter prompt text -> rank 0.0 for shortest text
+                scores = {r.request_id: -float(len(r.prompt or "")) for r in requests}
+                return scores_to_normalized_ranks(scores, higher_means_shorter=True)
+
+        small_reqs = [
+            Request("p_long_text", 0.0, 64, 10, 5.0, prompt="x" * 200),
+            Request("p_short_text", 0.0, 64, 500, 5.0, prompt="x" * 10),
+        ]
+        stub = StubPromptRanker()
+        env = TriageEnv(small_reqs, hardware=HW, profile=PROFILE, output_length_ranker=stub)
+        obs, _ = env.reset()
+        cand = env.observation()
+        assert cand is not None
+        # Stub ranker ranked p_short_text as 0.0 (shortest), ignoring true output_tokens=500
+        self.assertEqual(cand.request_id, "p_short_text")
+        self.assertAlmostEqual(cand.output_length_rank, 0.0)
+        self.assertAlmostEqual(_as_list(obs)[-1], 0.0)
+
+        # Verify RLPolicyCallback passes output_length_ranker through simulate()
+        seen_ids = []
+        def greedy_admit(o, m):
+            return 0 if _as_bool_list(m)[0] else 2
+
+        cb = RLPolicyCallback(greedy_admit, output_length_ranker=stub)
+        res = simulate(small_reqs, cb, HW, PROFILE)
+        decision_ids = [e.request_id for e in res.events if e.event_type.value == "decision"]
+        self.assertEqual(decision_ids[0], "p_short_text")
 
 
 if __name__ == "__main__":

@@ -5,7 +5,6 @@ import json
 
 import pytest
 
-pytest.importorskip("gymnasium")
 pytest.importorskip("numpy")
 
 import experiments.run_pipeline as pipeline
@@ -93,3 +92,13 @@ def test_output_lock_excludes_a_second_run(tmp_path):
         with pytest.raises(RuntimeError, match="Another pipeline process"):
             with pipeline.run_lock(tmp_path):
                 pytest.fail("Second process acquired the run lock")
+
+
+def test_pipeline_with_include_ranked_trains_and_reloads_both_models(fixture_run):
+    config, data, output = fixture_run
+    ranked_config = dict(config, include_ranked=True)
+    rows = pipeline.run(ranked_config, data, output)
+    assert (output / "training/dqn_seed7.npz").is_file()
+    assert (output / "training/dqn_ranked_seed7.npz").is_file()
+    policies = {row["policy"] for row in rows}
+    assert policies == {"fcfs", "length_aware", "static_slo_aware", "dqn_seed7", "dqn_ranked_seed7"}
