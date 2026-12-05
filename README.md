@@ -95,15 +95,27 @@ can be very slow and memory-heavy. The preflight confirmation defaults off.
 For an integrated ordering/admission/switching comparison, use the
 [input-length proxy switching notebook](notebooks/colab_burstgpt3_proxy_switching.ipynb).
 It reuses a completed length-aware, clock-disabled training run and its original
-prepared data. Four frozen controls compare FCFS, input-length admit-only,
-input-length DQN, and a causal FCFS/DQN burst switch. The default is one complete
-five-minute validation window at 8×, with no retraining or request sampling.
-An explicit option replays the previously used 15-minute peak-heavy test window.
+prepared data. Five frozen controls compare FCFS, input-length admit-only,
+input-length DQN, the original causal FCFS/DQN burst switch, and the same switch
+with a total-waiting-queue recovery guard. Only the guarded policy delays return
+to FCFS until the arrival ratio and waiting backlog both recover. Its default
+queue limit of 8 requests is a development setting, not a validated optimum.
+Use validation before freezing this setting for test. The selected scenario is
+one continuous source hour at 8×, `[23249130,23252730)`, extending the earlier
+calm/surge interval forward without policy-based selection. All 13,328 requests
+are retained, with five-source-minute reporting and no internal queue resets.
+There is no retraining or request sampling. A separate option retains the short
+five-minute validation check and the earlier 15-minute test windows.
 The notebook exports charts, switch traces, an HTML report and a sharing ZIP;
 completed cases can be reused without simulation. This uses input-length proxy
 ordering, not the semantic OPT ranker or a learned selector. CPU callback cost
 is recorded separately and excluded from simulated serving latency. It does
 not demonstrate the proposed semantic-ranker pipeline on a real backend.
+The focused presentation view shows FCFS, DQN and the queue-guarded hybrid.
+`REPORT_ONLY=True` regenerates it from saved results without replay, preserving
+the full comparison as backup. To rerun only those three, set
+`REPORT_ONLY=False` and use a new run name; `REPLAY_POLICIES` controls which
+independent cases run. Omitted controls are not evidence of RL superiority.
 
 Before retraining, use the [baseline capacity notebook](notebooks/colab_burstgpt3_capacity_sweep.ipynb)
 to compare FCFS, length-aware, and static SLO-aware on short development windows

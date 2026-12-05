@@ -74,6 +74,11 @@ def test_paired_frozen_cases_switch_trace_and_resume(source_run, tmp_path, monke
     switch = next(r for r in rows if r["policy"] == "proxy_burst_switch")
     assert switch["switch_count"] == 2 and switch["dqn_mode_decisions"] > 0
     assert switch["fcfs_mode_decisions"] > 0
+    guarded = next(r for r in rows if r["policy"] == "proxy_queue_guard_switch")
+    assert guarded["switch_count"] > 0
+    assert guarded["dqn_mode_decisions"] > 0
+    guard_changes = json.loads((output / "validation/load_1/proxy_queue_guard_switch/switches.json").read_text())
+    assert all(r["total_waiting_count"] <= 8 for r in guard_changes if r["mode"] == "fcfs")
     changes = json.loads((output / "validation/load_1/proxy_burst_switch/switches.json").read_text())
     assert [r["mode"] for r in changes] == ["custom", "fcfs"]
     assert changes[0]["time_s"] >= 11
@@ -90,6 +95,8 @@ def test_paired_frozen_cases_switch_trace_and_resume(source_run, tmp_path, monke
     assert proxy.run(training, data, output, windows, multipliers=[1], source_bin_s=3) == rows
     with pytest.raises(ValueError, match="new output"):
         proxy.run(training, data, output, windows, multipliers=[8], source_bin_s=3)
+    with pytest.raises(ValueError, match="new output"):
+        proxy.run(training, data, output, windows, multipliers=[1], source_bin_s=3, queue_recovery_limit=4)
     (output / "validation/load_1/fcfs/switches.json").write_text("changed")
     with pytest.raises(ValueError, match="Cached results changed"):
         proxy.run(training, data, output, windows, multipliers=[1], source_bin_s=3)
@@ -131,8 +138,13 @@ def test_notebook_is_clean_and_reporting_cells_execute(source_run, tmp_path):
         if cell["cell_type"] == "code":
             compile(cells[cell["id"]], cell["id"], "exec")
             assert cell["execution_count"] is None and cell["outputs"] == []
-    assert "CONFIRM_REPLAY = False" in cells["settings"]
-    assert "SCENARIO = 'validation_burst'" in cells["settings"]
+    assert "CONFIRM_REPLAY = True" in cells["settings"]
+    assert "SCENARIO = 'calm_surge_1h_test'" in cells["settings"]
+    assert "WINDOW_SECONDS = 3600" in cells["settings"]
+    assert "SOURCE_BIN_SECONDS = 300.0" in cells["settings"]
+    assert "QUEUE_RECOVERY_LIMIT = 8" in cells["settings"]
+    assert "SCENARIO == 'calm_surge_1h_test'" in cells["preflight"]
+    assert "proxy_switching.continuous_calm_surge_window(manifest)" in cells["preflight"]
     training, data, windows = source_run
     output = tmp_path / "notebook_results"
     proxy.run(training, data, output, windows, multipliers=[1])
@@ -141,6 +153,57 @@ def test_notebook_is_clean_and_reporting_cells_execute(source_run, tmp_path):
                  RUN_ROOT=output, RUN_NAME="test")
     for name in ("scorecard", "timeline", "export"):
         exec(compile(cells[name], name, "exec"), scope)
-    assert (output / "proxy_switching_report.html").is_file()
-    assert (output / "test_report.zip").is_file()
-    assert len(list((output / "figures").glob("*.png"))) == 2
+    report_dir = output / "three_policy_report"
+    assert (report_dir / "proxy_switching_report.html").is_file()
+    assert (report_dir / "test_three_policy_report.zip").is_file()
+    assert len(list((report_dir / "figures").glob("*.png"))) == 2
+    assert len(scope["summary"]) == 3
+    assert len(scope["all_summary"]) == 5
+    assert "Full saved comparison" in (report_dir / "proxy_switching_report.html").read_text()
+    saved = json.loads((output / "run.json").read_text())
+    assert sha256(output / "summary.csv") == saved["files"]["summary.csv"]
+
+
+def test_three_policy_replay_skips_omitted_controls(source_run, tmp_path):
+    training, data, windows = source_run
+    policies = ["fcfs", "input_length_dqn", "proxy_queue_guard_switch"]
+    output = tmp_path / "three"
+    rows = proxy.run(training, data, output, windows, multipliers=[1], policies=policies)
+    assert [r["policy"] for r in rows] == policies
+    assert not (output / "validation/load_1/input_length").exists()
+    assert not (output / "validation/load_1/proxy_burst_switch").exists()
+    with pytest.raises(ValueError, match="new output"):
+        proxy.run(training, data, output, windows, multipliers=[1])
+
+
+@pytest.mark.parametrize("policies", [[], ["fcfs", "fcfs"], ["unknown"]])
+def test_invalid_policy_subset(source_run, tmp_path, policies):
+    training, data, windows = source_run
+    with pytest.raises(ValueError, match="distinct supported policies"):
+        proxy.run(training, data, tmp_path / "bad", windows, policies=policies)
+
+
+def test_continuous_hour_keeps_original_start_and_all_manifest_bins():
+    counts = [91, 1307, 111, 1250, 1653, 1488, 1057, 187, 1196, 1106, 2786, 1096]
+    bins = [dict(split="test", start_timestamp_s=23249130+i*300,
+                 end_timestamp_s=23249430+i*300, requests=n) for i,n in enumerate(counts)]
+    manifest = dict(windows=bins, range_config=dict(ranges=[dict(
+        split="test", group="peak_heavy", start_timestamp_s=23076030, end_timestamp_s=23570430)]))
+    window = proxy.continuous_calm_surge_window(manifest)
+    assert window["start_timestamp_s"] == 23249130
+    assert window["end_timestamp_s"] == 23252730
+    assert window["requests"] == sum(counts) == 13328
+    # No-arrival bins must remain in coverage rather than being compressed out.
+    manifest["empty_windows"] = [dict(bins[0], requests=0)]
+    manifest["windows"] = bins[1:]
+    assert proxy.continuous_calm_surge_window(manifest)["requests"] == 13328-91
+    manifest["empty_windows"] = []
+    with pytest.raises(ValueError, match="gap-free"):
+        proxy.continuous_calm_surge_window(manifest)
+
+
+def test_continuous_hour_rejects_wrong_split_range():
+    manifest = dict(windows=[], range_config=dict(ranges=[dict(
+        split="validation", group="peak_heavy", start_timestamp_s=23076030, end_timestamp_s=23570430)]))
+    with pytest.raises(ValueError, match="explicit test group"):
+        proxy.continuous_calm_surge_window(manifest)

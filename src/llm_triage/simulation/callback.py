@@ -149,6 +149,12 @@ class SimState:
     dropped_count: int
     preempted_count: int
 
+    # All arrived waiting work, including cooldown/pass-deferred requests and
+    # preempted work awaiting resumption. Distinct from eligible queue_length.
+    # None permits legacy manually constructed snapshots; queue guards require
+    # an actual count rather than silently substituting the eligible subset.
+    total_waiting_count: int | None = None
+
     @property
     def batch_full(self) -> bool:
         return self.active_count >= self.max_batch_size
