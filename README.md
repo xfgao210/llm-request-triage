@@ -92,6 +92,19 @@ interval. Queues never reset at reporting boundaries; 5/10/15-minute source-time
 reports can be regenerated without replaying. Full-range mode is explicit and
 can be very slow and memory-heavy. The preflight confirmation defaults off.
 
+For an integrated ordering/admission/switching comparison, use the
+[input-length proxy switching notebook](notebooks/colab_burstgpt3_proxy_switching.ipynb).
+It reuses a completed length-aware, clock-disabled training run and its original
+prepared data. Four frozen controls compare FCFS, input-length admit-only,
+input-length DQN, and a causal FCFS/DQN burst switch. The default is one complete
+five-minute validation window at 8×, with no retraining or request sampling.
+An explicit option replays the previously used 15-minute peak-heavy test window.
+The notebook exports charts, switch traces, an HTML report and a sharing ZIP;
+completed cases can be reused without simulation. This uses input-length proxy
+ordering, not the semantic OPT ranker or a learned selector. CPU callback cost
+is recorded separately and excluded from simulated serving latency. It does
+not demonstrate the proposed semantic-ranker pipeline on a real backend.
+
 Before retraining, use the [baseline capacity notebook](notebooks/colab_burstgpt3_capacity_sweep.ipynb)
 to compare FCFS, length-aware, and static SLO-aware on short development windows
 at increasing arrival rates. It diagnoses deadline misses and queueing, caches
