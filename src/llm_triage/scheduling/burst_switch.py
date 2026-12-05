@@ -40,9 +40,15 @@ class BurstSwitchScheduler:
     enter the detector. Switches take effect only at scheduling decisions.
     """
 
-    def __init__(self, custom, config=None):
+    def __init__(self, custom, config=None, *, exit_queue_threshold=None):
+        if exit_queue_threshold is not None and (
+                type(exit_queue_threshold) is not int or exit_queue_threshold < 1):
+            # The current candidate is included, so zero could never permit
+            # recovery at an actual scheduling decision.
+            raise ValueError("exit_queue_threshold must be a positive integer or None")
         self.custom = custom
         self.config = config or BurstSwitchConfig()
+        self.exit_queue_threshold = exit_queue_threshold
         self.fcfs = FCFSScheduler()
         self._rank_resolver = None
         self.reset_episode()
@@ -89,6 +95,7 @@ class BurstSwitchScheduler:
         self.last_arrival_s = -math.inf
         self.switches = []
         self.decisions = {"fcfs": 0, "custom": 0}
+        self.queue_guard_holds = 0
 
     def _prune(self, now):
         cutoff = now - self.config.recent_window_s - self.config.reference_window_s
@@ -107,6 +114,11 @@ class BurstSwitchScheduler:
         if self.last_arrival_s > now:
             raise ValueError("Detector received a future arrival")
         cfg = self.config
+        backlog = None
+        if self.exit_queue_threshold is not None:
+            backlog = getattr(state, "total_waiting_count", None)
+            if type(backlog) is not int or backlog < len(state.queue_requests):
+                raise ValueError("Queue recovery guard requires a valid total_waiting_count")
         self._prune(now)
         recent = sum(time > now - cfg.recent_window_s for time in self.arrivals)
         reference = len(self.arrivals) - recent
@@ -119,10 +131,16 @@ class BurstSwitchScheduler:
             if self.mode == "fcfs" and recent >= cfg.min_recent_arrivals and ratio >= cfg.enter_ratio:
                 next_mode = "custom"
             elif self.mode == "custom" and ratio <= cfg.exit_ratio:
-                next_mode = "fcfs"
+                if self.exit_queue_threshold is None or backlog <= self.exit_queue_threshold:
+                    next_mode = "fcfs"
+                else:
+                    self.queue_guard_holds += 1
             if next_mode != self.mode:
                 self.switches.append(dict(time_s=now, previous=self.mode, mode=next_mode,
                                           recent_rps=recent_rps, reference_rps=reference_rps, ratio=ratio))
+                if self.exit_queue_threshold is not None:
+                    self.switches[-1].update(total_waiting_count=backlog,
+                                             exit_queue_threshold=self.exit_queue_threshold)
                 self.mode = next_mode
                 self.last_switch_s = now
         return self._dispatch_active_policy(state)

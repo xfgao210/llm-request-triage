@@ -23,7 +23,7 @@ from experiments.baseline_capacity_sweep import (
 from experiments.run_pipeline import run_lock
 from experiments.train_dqn import configured_candidate_order, policy_options
 from llm_triage.metrics.time_bins import TimeBins
-from llm_triage.rl import RLPolicyCallback
+from llm_triage.rl import FULL_FEATURE_NAMES, RLPolicyCallback
 from llm_triage.rl.dqn import DQN
 from llm_triage.scheduling import BurstSwitchConfig, BurstSwitchScheduler, FCFSScheduler
 from llm_triage.simulation import Action, HardwareConfig, ServiceProfile, simulate
@@ -31,7 +31,36 @@ from llm_triage.workload.burstgpt import sha256
 from llm_triage.workload.transforms import replay_window
 
 
-POLICIES = ("fcfs", "input_length", "input_length_dqn", "proxy_burst_switch")
+POLICIES = ("fcfs", "input_length", "input_length_dqn", "proxy_burst_switch",
+            "proxy_queue_guard_switch")
+
+
+def continuous_calm_surge_window(manifest):
+    """Extend the inspected interval forward to one hour, without policy scores.
+
+    Preserve the original calm lead-in at 23249130 and retain every subsequent
+    request through 23252730. Infer counts from a gap-free manifest, then check
+    actual prepared rows again during run(). This is reused exploratory data.
+    """
+    start, end = 23249130, 23252730
+    window = dict(name="peak_calm_surge_1h", group="peak_heavy", split="test",
+                  start_timestamp_s=start, end_timestamp_s=end,
+                  selection="fixed_forward_extension_of_existing_calm_surge_window")
+    validate_evaluation_windows(manifest, [window], split="test")
+    bins = sorted((b for b in manifest["windows"] + manifest.get("empty_windows", [])
+                   if b["split"] == "test" and start <= b["start_timestamp_s"] < end),
+                  key=lambda b: b["start_timestamp_s"])
+    cursor = start
+    for b in bins:
+        if b["start_timestamp_s"] != cursor or not cursor < b["end_timestamp_s"] <= end:
+            raise ValueError("Continuous hour requires complete, gap-free prepared bins")
+        cursor = b["end_timestamp_s"]
+    if cursor != end:
+        raise ValueError("Continuous hour requires complete, gap-free prepared bins")
+    window["requests"] = sum(b["requests"] for b in bins)
+    if not window["requests"]:
+        raise ValueError("Continuous hour contains no recorded requests")
+    return window
 
 
 def input_length_priority(view):
@@ -60,7 +89,7 @@ def validate_proxy_order(requests, profile, estimate):
         raise ValueError("Input proxy is not equivalent to checkpoint length-aware ordering")
 
 
-def make_policies(model, replay, config, switch_config):
+def make_policies(model, replay, config, switch_config, queue_recovery_limit=8):
     def callback():
         options = policy_options(replay, config["decisions"], config["observation"], "length_aware")
         options["candidate_selector"] = input_length_priority
@@ -69,6 +98,7 @@ def make_policies(model, replay, config, switch_config):
     return dict(zip(POLICIES, (
         FCFSScheduler(), InputLengthScheduler(), callback(),
         BurstSwitchScheduler(callback(), switch_config),
+        BurstSwitchScheduler(callback(), switch_config, exit_queue_threshold=queue_recovery_limit),
     )))
 
 
@@ -96,6 +126,8 @@ def load_inputs(training_dir, data_dir, seed):
     if selected is None or sha256(checkpoint) != selected["sha256"]:
         raise ValueError("Selected checkpoint is missing or changed")
     model, metadata = DQN.load(checkpoint, device="cpu")
+    if metadata.get("features") != list(FULL_FEATURE_NAMES):
+        raise ValueError("This proxy ablation requires the original 15-feature checkpoint")
     if (metadata.get("seed") != seed or metadata.get("episode") != selected["episode"]
             or metadata.get("config") != config or any(metadata.get(k) != record[k] for k in (
             "trace_sha256", "manifest_sha256", "source_sha256"))):
@@ -106,8 +138,18 @@ def load_inputs(training_dir, data_dir, seed):
 
 def run(training_dir, data_dir, output, windows, *, multipliers=(8,), seed=7,
         switch_config=None, evaluation_split="validation", max_requests=30000,
-        source_bin_s=60., ttft_target_s=1., progress_interval_s=30.):
-    """Replay four paired controls; resume complete cases, never partial cases."""
+        source_bin_s=60., ttft_target_s=1., progress_interval_s=30., queue_recovery_limit=8,
+        policies=None):
+    """Replay selected controls (all five by default), with immutable case caches.
+
+    The queue threshold is an explicit development setting, not a fitted value.
+    Freeze it on validation before evaluating exploratory test windows.
+    """
+    policies = list(POLICIES if policies is None else policies)
+    if not policies or len(set(policies)) != len(policies) or not set(policies) <= set(POLICIES):
+        raise ValueError("Select distinct supported policies")
+    if type(queue_recovery_limit) is not int or queue_recovery_limit < 1:
+        raise ValueError("queue_recovery_limit must be a positive integer")
     if type(seed) is not int or seed < 0:
         raise ValueError("seed must be a nonnegative integer")
     if (not multipliers or len(set(multipliers)) != len(multipliers) or any(
@@ -136,8 +178,10 @@ def run(training_dir, data_dir, output, windows, *, multipliers=(8,), seed=7,
                        "train_dqn.py", "run_pipeline.py", "replay_progress.py"))]
         code = {p.relative_to(root).as_posix(): sha256(p) for p in sources}
         identity = json.loads(json.dumps(dict(
-            protocol="input_proxy_switching_v1", windows=windows, multipliers=list(multipliers),
+            protocol="input_proxy_switching_v2", windows=windows, multipliers=list(multipliers),
             seed=seed, switch_config=asdict(switch_config), evaluation_split=evaluation_split,
+            queue_recovery_limit=queue_recovery_limit,
+            policies=policies,
             max_requests=max_requests, source_bin_s=source_bin_s, ttft_target_s=ttft_target_s,
             inputs=inputs, code_sha256=code, python=platform.python_version(), numpy=np.__version__,
         ), allow_nan=False))
@@ -147,7 +191,8 @@ def run(training_dir, data_dir, output, windows, *, multipliers=(8,), seed=7,
             raise ValueError("Inputs/code/settings changed; use a new output folder")
         provenance = dict(
             identity=identity, ranking="input length proxy, not predicted output length",
-            switch="fixed causal burst thresholds, not a learned selector",
+            switch="fixed causal burst thresholds, original versus total-queue recovery guard",
+            queue_threshold_selection="explicit development setting; no automatic test tuning",
             weights_frozen=True, checkpoint_retrained=False, new_rank_feature=False,
             callback_cost_in_serving_time=False, drop_cap=None,
             interpretation=("Development validation comparison" if evaluation_split == "validation"
@@ -166,7 +211,9 @@ def run(training_dir, data_dir, output, windows, *, multipliers=(8,), seed=7,
                 replay = replay_window(rows, slo_s=config["slo_s"], target_rps=len(rows)/span*multiplier,
                                        bounds=(window["start_timestamp_s"], window["end_timestamp_s"]))
                 validate_proxy_order(replay.requests, profile, record["estimated_output_tokens"])
-                for name, policy in make_policies(model, replay, config, switch_config).items():
+                available = make_policies(model, replay, config, switch_config, queue_recovery_limit)
+                for name in policies:
+                    policy = available[name]
                     folder = output / window["name"] / f"load_{multiplier:g}" / name
                     folder.mkdir(parents=True, exist_ok=True)
                     marker = folder / "case.json"
@@ -207,12 +254,15 @@ def run(training_dir, data_dir, output, windows, *, multipliers=(8,), seed=7,
                             t.update(arrivals=len(cohort),
                                      slo_attainment=sum(r.slo_met for r in cohort)/len(cohort) if cohort else None,
                                      drop_rate=sum(r.status.value == "dropped" for r in cohort)/len(cohort) if cohort else None)
-                        switches = policy.switches if name == "proxy_burst_switch" else []
-                        counts = policy.decisions if name == "proxy_burst_switch" else {}
+                        switching = isinstance(policy, BurstSwitchScheduler)
+                        switches = policy.switches if switching else []
+                        counts = policy.decisions if switching else {}
                         stats = dict(window=window["name"], group=window["group"], multiplier=multiplier,
                                      policy=name, seed=seed, wall_seconds=wall,
                                      switch_count=len(switches), fcfs_mode_decisions=counts.get("fcfs", 0),
-                                     dqn_mode_decisions=counts.get("custom", 0), **metrics)
+                                     dqn_mode_decisions=counts.get("custom", 0),
+                                     queue_guard_holds=policy.queue_guard_holds if switching else 0,
+                                     **metrics)
                         write_json(folder / "summary.json", stats)
                         write_json(folder / "timeline.json", timeline)
                         write_json(folder / "switches.json", switches)

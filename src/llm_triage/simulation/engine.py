@@ -402,6 +402,7 @@ class TriageKernel:
             violated_count=self.violated_count,
             dropped_count=self.dropped_count,
             preempted_count=self.preempted_count,
+            total_waiting_count=len(self.queue) + len(self._preempted_queue),
         )
 
     def apply(

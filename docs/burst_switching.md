@@ -32,6 +32,36 @@ burst. No scheduling callback runs while the kernel cannot offer a candidate,
 so a switch can be delayed until capacity is available. These constraints
 should be considered when choosing window lengths on validation traffic.
 
+## Optional queue-recovery exit guard
+
+`BurstSwitchScheduler(custom, config, exit_queue_threshold=8)` adds one condition
+to the existing return-to-FCFS rule: the total waiting backlog must also be at
+most eight requests. Entry thresholds, warmup, dwell, candidate ordering, DQN
+observations, rewards and weights remain unchanged. Omitting the option retains
+the original behavior and switch trace schema.
+
+`SimState.total_waiting_count` counts all arrived requests in the waiting queue,
+including cooldown/pass-deferred and preempted work awaiting resumption. It
+excludes running/admitted work and future arrivals. The existing `queue_length`
+continues to count only eligible candidates and is not a safe recovery signal.
+The new count is not appended to the DQN observation vector. Guarded callbacks
+reject snapshots without the total count rather than substituting eligible work.
+
+The current candidate is part of the waiting total; the exit threshold must be
+an integer of at least one. Eight is an explicit development candidate, not a
+validated optimum. Compare thresholds on validation (for example 1/4/8/16),
+then freeze before test. Do not choose it based on the previously inspected
+peak-heavy or calm/surge outcomes. This only prevents premature exit after a
+burst entry; it does not detect sustained overload without a relative surge or
+fix excessive DQN rejection. Staying in DQN longer may increase drops.
+
+The proxy-switching notebook retains both switches alongside FCFS, input-length
+admit-only and fixed DQN. A new run name is required because code and protocol
+changed. Guarded switch events include `total_waiting_count` and
+`exit_queue_threshold`; `queue_guard_holds` counts eligible decisions where low
+arrival ratio would have allowed exit, but backlog prevented it. This is a
+decision count, not elapsed time. Existing case files remain unchanged.
+
 ## Run the paired comparison
 
 From the repository root, with the package's `dev,rl` dependencies installed:
