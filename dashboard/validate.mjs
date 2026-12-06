@@ -30,6 +30,6 @@ for (const aggregate of data.summary) {
   assert(Math.abs(mean-aggregate.attainment_mean_pct)<1e-10);
 }
 const html = await read('index.html');
-assert(html.includes('src="app.js"') && html.includes('href="styles.css"'));
+assert(/src="app\.js(?:\?[^"\s]*)?"/.test(html) && /href="styles\.css(?:\?[^"\s]*)?"/.test(html));
 assert(!/https?:\/\//i.test((await read('styles.css'))));
 console.log('Verified 48 records, 24 complete traces, 164 transitions, policy means and local assets.');

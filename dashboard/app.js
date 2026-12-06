@@ -149,7 +149,7 @@ function render(){
   if(live){
     if(!liveFrame){
       liveFrame=document.createElement('iframe');
-      liveFrame.title='Live learned-switch controls';liveFrame.src='live.html?embed=1';
+      liveFrame.title='Live learned-switch controls';liveFrame.src='live.html?embed=1&v=20261206-nav3';
       liveFrame.className='live-frame';liveRoot.append(liveFrame);
     }
   }else app.innerHTML=`<div>${state.view==='overview'?overview():state.view==='replay'?replay():audit()}</div>`;
