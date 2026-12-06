@@ -1,4 +1,8 @@
 .live-connection {padding:13px 17px;border-radius:8px;background:#fff4e6;color:#a37a36;font-size:11px;margin-bottom:17px;border:1px solid #f1e3c8}
+.embedded .sidebar,.embedded .topbar,.embedded .page-footer {display:none}
+html:has(body.embedded) {scrollbar-gutter:auto}
+.embedded main {margin-left:0}
+.embedded #app {padding-top:33px;padding-bottom:24px}
 .live-connection.ready {background:#e9f6ef;border-color:#c9e7d8;color:#278466}
 .remote-settings {padding:16px 20px;margin-bottom:18px;font-size:12px;color:#71869a}.remote-settings summary {cursor:pointer;font-weight:600}.remote-settings p{line-height:1.7}.remote-fields {display:flex;align-items:end;gap:12px;flex-wrap:wrap}.remote-fields label {flex:1;min-width:200px;font-size:11px}.remote-fields input {display:block;box-sizing:border-box;width:100%;padding:11px;margin-top:7px;border:1px solid #dce4ec;border-radius:6px;background:#fff;color:#263b50}
 .live-connection.failed {background:#fff0eb;color:#b06b53;border-color:#f0d2c7}

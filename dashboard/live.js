@@ -1,12 +1,18 @@
 const $ = id => document.getElementById(id);
 const fmt = (n,d=0) => Number(n||0).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
-let backend={ready:false},run={phase:'idle'},streamReady=false,starting=false,lastSequence=-1;
+let backend={ready:false},run={phase:'idle'},streamReady=false,starting=false,lastSequence=-1,notice='';
 let history=[],transitions=[],runId=null;
 const localPage=['localhost','127.0.0.1'].includes(location.hostname);
-let apiBase=localPage?location.origin:'',accessKey='',streamController=null,connectionVersion=0;
+const embedded=new URLSearchParams(location.search).get('embed')==='1'&&window.parent!==window;
+if(embedded){
+  document.body.classList.add('embedded');
+  const resize=new ResizeObserver(()=>parent.postMessage({type:'triage:height',height:document.querySelector('main').getBoundingClientRect().height},location.origin));
+  resize.observe(document.querySelector('main'));
+}else if(!localPage){location.replace('index.html#live');}
+let apiBase=localPage&&!embedded?location.origin:'',accessKey='',streamController=null,connectionVersion=0;
 function api(path,options={}){
   if(!apiBase)throw Error('Connect a GPU backend first.');
-  return fetch(apiBase+path,{...options,mode:'cors',credentials:'omit',cache:'no-store',
+  return fetch(apiBase+path,{...options,signal:options.signal?AbortSignal.any([options.signal,AbortSignal.timeout(6000)]):AbortSignal.timeout(6000),mode:'cors',credentials:'omit',cache:'no-store',
     headers:{...options.headers,...(accessKey?{Authorization:'Bearer '+accessKey}:{})}});
 }
 const active = () => starting || run.phase==='running';
@@ -66,9 +72,11 @@ function render(){
     $('transitions').className='empty';
     $('transitions').textContent=launched?'No mode changes observed. The selector may stay in FCFS.':'No transitions yet.';
   }
-  if(run.message)$('run-message').textContent=run.message;
+  if(notice)$('run-message').textContent=notice;
+  else if(run.message)$('run-message').textContent=run.message;
   else if(active())$('run-message').textContent='New requests are being processed. Telemetry is observational; policy weights are frozen.';
-  $('run-message').classList.toggle('failed',run.phase==='failed');
+  else $('run-message').textContent='Connect a backend and launch a new run when ready.';
+  $('run-message').classList.toggle('failed',run.phase==='failed'||Boolean(notice));
   chart();
 }
 
@@ -83,12 +91,13 @@ function accept(next){
 }
 
 async function health(){
+  const version=connectionVersion;
   $('connection').textContent='Checking the model server…';
   try{
     const response=await api('/api/health');if(!response.ok)throw Error(`HTTP ${response.status}: ${await response.text()}`);
-    const result=await response.json();backend=result.backend;
+    const result=await response.json();if(version!==connectionVersion)return;backend=result.backend;
     if(!active()&&!run.id)accept(result.run);else render();
-  }catch(error){backend={ready:false,message:apiBase?`Cannot connect: ${error.message}`:'Connect a GPU backend below to launch real requests.'};render();}
+  }catch(error){if(version!==connectionVersion)return;backend={ready:false,message:apiBase?`Cannot connect: ${error.message}`:'Connect a GPU backend below to launch real requests.'};render();}
 }
 
 async function connectStream(version){
@@ -118,6 +127,7 @@ $('apply-connection').addEventListener('click',()=>{
     const url=new URL($('endpoint').value.trim()||location.origin);
     if((url.protocol!=='https:'&&!(localPage&&url.protocol==='http:'&&['127.0.0.1','localhost'].includes(url.hostname)))||url.username||url.password||url.search||url.hash||url.pathname!=='/')throw Error('Use an HTTPS controller origin without a path, credentials, or query.');
     connectionVersion++;streamController?.abort();streamReady=false;
+    notice='';backend={ready:false,message:'Checking the configured backend…'};
     apiBase=url.origin;accessKey=$('access-key').value.trim();
     run={phase:'idle'};runId=null;history=[];transitions=[];
     health();connectStream(connectionVersion);
@@ -127,20 +137,20 @@ $('apply-connection').addEventListener('click',()=>{
 $('connect').addEventListener('click',health);
 for(const id of ['count','pattern'])$(id).addEventListener('change',render);
 $('start').addEventListener('click',async()=>{
-  starting=true;render();
+  notice='';starting=true;render();
   try{
     const response=await api('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({seed:Number($('seed').value),requests:Number($('count').value),pattern:$('pattern').value})});
     if(!response.ok)throw Error(await response.text());
     const next=await response.json();if(run.id!==next.id)accept(next);
-  }catch(error){$('run-message').textContent=error.message;}
+  }catch(error){notice=error.message;}
   finally{starting=false;render();}
 });
 $('stop').addEventListener('click',async()=>{
   $('stop').disabled=true;
   try{const response=await api('/api/stop',{method:'POST'});if(!response.ok)throw Error(await response.text());accept(await response.json());}
-  catch(error){$('run-message').textContent=error.message;render();}
+  catch(error){notice=error.message;render();}
 });
 window.addEventListener('pagehide',()=>{connectionVersion++;streamController?.abort();});
-if(localPage){$('endpoint').value=apiBase;connectStream(connectionVersion);}
+if(apiBase){$('endpoint').value=apiBase;connectStream(connectionVersion);}
 else{$('remote-settings').open=true;$('stream-status').textContent='CONNECT A BACKEND';}
 render();health();

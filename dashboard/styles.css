@@ -16,6 +16,9 @@
 * {
   box-sizing:border-box
 }
+[hidden] {display:none!important}
+html {scrollbar-gutter:stable}
+.live-frame {width:100%;height:1500px;border:0;display:block;background:var(--bg)}
 body {
   margin:0;
   background:var(--bg);
@@ -259,6 +262,7 @@ svg .point {
   letter-spacing:.7px
 }
 main {
+  container-type:inline-size;
   margin-left:224px;
   min-width:0
 }
@@ -1480,3 +1484,7 @@ input[type=range] {
     padding:2px 8px
   }
 }
+/* Use the available content width in both the shared shell and embedded demo. */
+#app {padding-left:clamp(15px,3.65cqi,38px);padding-right:clamp(15px,3.65cqi,38px)}
+.hero h1 {font-size:clamp(27px,3.3cqi,34px)}
+.hero p {font-size:clamp(11px,1.2cqi,12px)}

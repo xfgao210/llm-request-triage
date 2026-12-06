@@ -10,7 +10,7 @@ http.createServer(async (req, res) => {
   const pathname = new URL(req.url, 'http://localhost').pathname;
   const name = pathname === '/' ? 'index.html' : pathname.slice(1);
   // Serve only the demo's public files, never repository files or local archives.
-  if (!['index.html','styles.css','app.js','data.json'].includes(name)) {
+  if (!['index.html','styles.css','app.js','data.json','live.html','live.js','live.css'].includes(name)) {
     res.writeHead(404); return res.end('Not found');
   }
   try {

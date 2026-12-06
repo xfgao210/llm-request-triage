@@ -1,6 +1,9 @@
 # Live learned-switch demo
 
 The hosted interface is **https://hennyi-yin.github.io/llm-triage-dashboard/live.html**.
+The link opens the dashboard's **Live learned switch** tab. Navigating between
+dashboard tabs preserves the live controller connection and workload settings.
+Reloading or closing the browser tab clears the access key; enter it again to reconnect.
 It connects to a running GPU controller; GitHub Pages itself does not execute
 Python or inference. Open **Connect a GPU backend**, enter its HTTPS origin and
 presenter access key, and connect. Keys are kept only in tab memory and sent

@@ -3,7 +3,7 @@ const LABEL = {fcfs:'FCFS',dqn:'Admission DQN',burst:'Burst switching',learned:'
 const SHORT = {fcfs:'FCFS',dqn:'DQN',burst:'Burst',learned:'Learned'};
 const COLOR = {fcfs:'#60738b',dqn:'#6790ce',burst:'#29a68a',learned:'#9473df'};
 const state = {view:'overview',load:8,gain:false,seed:27,policy:'learned',time:0,playing:false,speed:12,limit:10};
-let data, frame, lastFrame, toastTimer;
+let data, frame, lastFrame, toastTimer, liveFrame;
 const app = document.querySelector('#app');
 const fmt = (v,d=2) => Number(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const num = v => fmt(v,0);
@@ -144,14 +144,36 @@ function audit(){
 
 function stop(){state.playing=false;cancelAnimationFrame(frame);lastFrame=undefined;}
 function render(){
-  app.innerHTML=`<div class="fade-in">${state.view==='overview'?overview():state.view==='replay'?replay():audit()}</div>`;
+  const live=state.view==='live', liveRoot=document.querySelector('#live-root');
+  app.hidden=live;liveRoot.hidden=!live;
+  if(live){
+    if(!liveFrame){
+      liveFrame=document.createElement('iframe');
+      liveFrame.title='Live learned-switch controls';liveFrame.src='live.html?embed=1';
+      liveFrame.className='live-frame';liveRoot.append(liveFrame);
+    }
+  }else app.innerHTML=`<div>${state.view==='overview'?overview():state.view==='replay'?replay():audit()}</div>`;
   app.setAttribute('aria-busy','false');
-  document.querySelector('#breadcrumb-view').textContent={overview:'Overview',replay:'Replay lab',audit:'Decision audit'}[state.view];
+  document.querySelector('#breadcrumb-view').textContent={overview:'Overview',replay:'Replay lab',audit:'Decision audit',live:'Live learned switch'}[state.view];
+  document.title=`${document.querySelector('#breadcrumb-view').textContent} · LLM Triage`;
   document.querySelectorAll('[data-view]').forEach(a=>{a.classList.toggle('active',a.dataset.view===state.view);if(a.dataset.view===state.view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
-  document.querySelector('.side-study strong').textContent=`Peak-heavy / ${state.view==='overview'?state.load:8}×`;
+  document.querySelector('.side-study strong').textContent=live?'Interactive GPU demo':`Peak-heavy / ${state.view==='overview'?state.load:8}×`;
+  document.querySelector('#context-label').textContent=live?'LIVE DEMO':'CURRENT STUDY';
+  document.querySelector('#context-description').textContent=live?'Frozen selector + admission DQN. Real requests when launched.':'Frozen policies. Real inference. Saved traces.';
+  document.querySelector('#context-status').textContent=live?'Connection status is shown in the demo':'All six seeds complete';
+  document.querySelector('.breadcrumb').textContent=live?'Demo':'Research';
+  document.querySelector('.saved-badge').textContent=live?'Live backend required':'Saved experiment';
+  document.querySelector('.page-footer>span').textContent=live?'Live controls · inference runs only when launched':'Offline analysis · no GPU jobs or cloud requests';
+  document.querySelector('.hardware').hidden=live;
   hideTip();
 }
-function navigate(view){if(!['overview','replay','audit'].includes(view))view='overview';stop();state.view=view;state.limit=10;render();window.scrollTo({top:0,behavior:'instant'});}
+function navigate(view){if(!['overview','replay','audit','live'].includes(view))view='overview';stop();state.view=view;state.limit=10;render();window.scrollTo({top:0,behavior:'instant'});}
+function go(view){if(location.hash===`#${view}`)navigate(view);else location.hash=view;}
+window.addEventListener('message',event=>{
+  if(event.origin!==location.origin||event.source!==liveFrame?.contentWindow||event.data?.type!=='triage:height')return;
+  const height=Number(event.data.height);
+  if(Number.isFinite(height)&&height>0&&height<20000)liveFrame.style.height=`${Math.ceil(height)}px`;
+});
 function toast(message){const el=document.querySelector('#toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2600);}
 function refreshReplay(){
   if(state.view!=='replay')return;
@@ -192,12 +214,12 @@ document.addEventListener('pointermove',e=>{const el=e.target.closest('[data-tip
 document.addEventListener('focusin',e=>{const el=e.target.closest('[data-tip]');if(el){const r=el.getBoundingClientRect();showTip(el,r.x,r.y);}else hideTip();});
 document.addEventListener('click',e=>{
   const b=e.target.closest('button,a');if(!b)return;
-  if(b.dataset.view){e.preventDefault();location.hash=b.dataset.view;return;}
-  if(b.dataset.nav){location.hash=b.dataset.nav;if(state.view===b.dataset.nav)navigate(state.view);return;}
+  if(b.dataset.view){e.preventDefault();go(b.dataset.view);return;}
+  if(b.dataset.nav){go(b.dataset.nav);return;}
   if(b.dataset.load){state.load=Number(b.dataset.load);render();return;}
   if(b.dataset.matrix){state.gain=b.dataset.matrix==='gain';render();return;}
   if(b.dataset.seed){stop();state.seed=Number(b.dataset.seed);state.time=0;state.limit=10;render();return;}
-  if(b.dataset.inspectSeed){stop();state.seed=Number(b.dataset.inspectSeed);state.policy=b.dataset.inspectPolicy;state.time=0;location.hash=b.dataset.destination||'replay';if(state.view===(b.dataset.destination||'replay'))navigate(state.view);return;}
+  if(b.dataset.inspectSeed){stop();state.seed=Number(b.dataset.inspectSeed);state.policy=b.dataset.inspectPolicy;state.time=0;go(b.dataset.destination||'replay');return;}
   if(b.dataset.export){exportCSV(b.dataset.export);return;}
   if(b.dataset.more){state.limit+=10;document.querySelector('#switch-table').innerHTML=switchTable();return;}
   if(b.dataset.reset){stop();state.time=0;refreshReplay();return;}
