@@ -22,6 +22,17 @@ cross-origin browser calls only from the configured Pages origin. The run limit,
 2,000-request cap, and single-run lock still apply. Closing the tunnel ends remote
 access. The computer and model server must stay on during the presentation.
 
+On Windows PowerShell 7, `Start-LiveDemo.ps1` starts a separate protected controller
+on port 4175 and a temporary tunnel, then prints the URL and access key. It needs
+an already-running local model server and the official `cloudflared` executable:
+
+```powershell
+./dashboard/Start-LiveDemo.ps1 -PythonExe ../tmp/review-env/Scripts/python.exe -CloudflaredExe ./tmp/cloudflared.exe
+```
+
+Keep that terminal open. Press Enter there to close the tunnel and its controller;
+the model server stays loaded. The key is not written to the script or logs.
+
 Open **http://127.0.0.1:4174** after starting the two processes below.
 Select a saved checkpoint, choose 300, 1,000, or 2,000 requests, and click
 **Launch requests**. Only the learned policy runs. The page shows actual
