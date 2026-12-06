@@ -25,7 +25,7 @@ def test_remote_controls_require_key_and_exact_origin(tmp_path,monkeypatch):
             async with ClientSession() as client:
                 preflight=await client.options(url+'/api/run',headers={'Origin':origin,'Access-Control-Request-Headers':'authorization,content-type'})
                 assert preflight.status==204 and preflight.headers['Access-Control-Allow-Origin']==origin
-                for route in ('health','events','run','stop'):
+                for route in ('health','events','snapshots','run','stop'):
                     method=client.post if route in ('run','stop') else client.get
                     response=await method(url+'/api/'+route,headers={'Origin':origin})
                     assert response.status==401 and response.headers['Access-Control-Allow-Origin']==origin
@@ -33,6 +33,8 @@ def test_remote_controls_require_key_and_exact_origin(tmp_path,monkeypatch):
                 response=await client.get(url+'/api/health',headers=headers)
                 assert response.status==200 and response.headers['Access-Control-Allow-Origin']==origin
                 assert token not in await response.text()
+                response=await client.get(url+'/api/snapshots?since=-1',headers=headers)
+                assert response.status==200 and (await response.json())['events'][0]['run']['phase']=='idle'
                 async with client.get(url+'/api/events',headers=headers) as events:
                     assert events.status==200 and events.headers['Access-Control-Allow-Origin']==origin
                     assert (await events.content.readline()).startswith(b'data: ')
@@ -111,6 +113,9 @@ def test_real_http_controls_sse_and_frozen_checkpoint_roundtrip(tmp_path,monkeyp
                     assert len(calls)==20 and all(c['stream'] and c['ignore_eos'] for c in calls)
                     assert any(v['run']['mode']==1 and v['run']['phase']=='running' for v in observed)
                     assert all(v['run']['inflight']<=32 for v in observed)
+                    batch=await (await client.get(front+'/api/snapshots?since=-1')).json()
+                    assert batch['events'][-1]['run']['phase']=='complete'
+                    assert any(v['run']['mode']==1 for v in batch['events'])
                     assert (await client.get(front+'/../pyproject.toml')).status==404
                     assert (await client.get(front+'/live.html')).status==200
             assert before=={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in artifacts.glob('*.npz')}

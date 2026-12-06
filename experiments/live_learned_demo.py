@@ -4,6 +4,7 @@ No model training, cloud provisioning, historical trace playback, or forced mode
 changes. Browser controls start a bounded, newly generated pulse workload.
 """
 import argparse
+from collections import deque
 import asyncio
 import datetime as dt
 import hashlib
@@ -61,6 +62,7 @@ class Demo:
         self.listeners = set()
         self.streams = set()
         self.seq = 0
+        self.recent_events = deque(maxlen=2048)
         self.state = dict(phase='idle', policy='learned', elapsed_s=0, total=0, arrived=0,
                           queued=0, inflight=0, admitted=0, completed=0, on_time=0,
                           dropped=0, defer_decisions=0, errors=0, mode=0, switches=0)
@@ -70,6 +72,7 @@ class Demo:
         self.state = dict(self.state, **values)
         self.seq += 1
         event = dict(seq=self.seq, run=self.state, backend=self.backend)
+        self.recent_events.append(event)
         for queue in self.listeners:
             if queue.full():
                 queue.get_nowait()
@@ -219,6 +222,16 @@ def create_app(base_url='http://127.0.0.1:8000', artifacts=None, output=None, ma
     async def options(request):
         return web.Response(status=204)
 
+    async def snapshots(request):
+        try:
+            since = int(request.query.get('since','-1'))
+        except ValueError:
+            raise web.HTTPBadRequest(text='Invalid sequence')
+        history = list(demo.recent_events)
+        if not history or since > demo.seq:
+            history = [dict(seq=demo.seq,run=demo.state,backend=demo.backend)]
+        return web.json_response({'events':[event for event in history if event['seq']>since] if since<=demo.seq else history},headers={'Cache-Control':'no-store'})
+
     async def start(request):
         same_origin(request)
         try:
@@ -284,6 +297,7 @@ def create_app(base_url='http://127.0.0.1:8000', artifacts=None, output=None, ma
         return web.FileResponse(ROOT/'dashboard'/name, headers={'Cache-Control':'no-cache'})
 
     app.router.add_get('/api/health',health)
+    app.router.add_get('/api/snapshots',snapshots)
     app.router.add_route('OPTIONS','/api/{name}',options)
     app.router.add_post('/api/run',start)
     app.router.add_post('/api/stop',stop)

@@ -92,30 +92,24 @@ async function health(){
 }
 
 async function connectStream(version){
+  lastSequence=-1;
   while(version===connectionVersion&&apiBase){
     streamController=new AbortController();
     try{
-      const response=await api('/api/events',{signal:streamController.signal});
+      const response=await api('/api/snapshots?since='+lastSequence,{signal:streamController.signal});
       if(!response.ok)throw Error(`HTTP ${response.status}`);
-      const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';
-      lastSequence=-1;streamReady=true;$('stream-status').textContent='TELEMETRY CONNECTED';$('stream-status').className='pill green';render();
-      try{
-        while(version===connectionVersion){
-          const {value,done}=await reader.read();if(done)break;
-          buffer+=decoder.decode(value,{stream:true});
-          let split;
-          while((split=buffer.indexOf('\n\n'))>=0){
-            const frame=buffer.slice(0,split);buffer=buffer.slice(split+2);
-            if(!frame.startsWith('data: '))continue;
-            const message=JSON.parse(frame.slice(6));if(message.seq<lastSequence)continue;
-            lastSequence=message.seq;backend=message.backend;accept(message.run);
-          }
-        }
-      }finally{await reader.cancel();}
-    }catch(error){if(version!==connectionVersion)return;}
-    if(version!==connectionVersion)return;
-    streamReady=false;$('stream-status').textContent='TELEMETRY DISCONNECTED';$('stream-status').className='pill amber';render();
-    await new Promise(resolve=>setTimeout(resolve,2000));
+      const result=await response.json();if(version!==connectionVersion)return;
+      streamReady=true;$('stream-status').textContent='TELEMETRY CONNECTED';$('stream-status').className='pill green';
+      for(const message of result.events){
+        if(message.seq<lastSequence)continue;
+        lastSequence=message.seq;backend=message.backend;accept(message.run);
+      }
+      render();
+    }catch(error){
+      if(version!==connectionVersion)return;
+      streamReady=false;$('stream-status').textContent='TELEMETRY DISCONNECTED';$('stream-status').className='pill amber';render();
+    }
+    await new Promise(resolve=>setTimeout(resolve,streamReady?250:2000));
   }
 }
 
