@@ -18,6 +18,16 @@ Use `--six-seeds` for the final results; `--complete` retains the historical
 three-seed artifacts. Successful cloud runs used a VM environment; the container
 image has not been built or GPU-validated.
 
+## Interactive dashboard
+
+Open the [hosted experiment observatory](https://hennyi-yin.github.io/llm-triage-dashboard/)
+to explore all six seeds, attainment/latency trade-offs, recorded queue playback,
+and switching diagnostics. Playback uses saved evidence and starts no inference jobs.
+
+To run locally, use `node dashboard/server.mjs` and open http://127.0.0.1:4173.
+No dependencies or API keys are required. See the [dashboard guide](dashboard/README.md)
+for provenance, validation, and deployment details.
+
 ## Run
 
 Python 3.11+. Baseline runs use the standard library. Run from the repository root:

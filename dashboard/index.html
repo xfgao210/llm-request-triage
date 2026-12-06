@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111d2b"><title>LLM Triage · Observatory</title><link rel="stylesheet" href="styles.css"></head>
+<body>
+<aside class="sidebar">
+  <a class="brand" href="#overview"><span class="brand-mark"><i></i><i></i><i></i><i></i></span><span>triage<span class="brand-dot">.</span><small>EXPERIMENT OBSERVATORY</small></span></a>
+  <div class="workspace"><span class="workspace-icon">T</span><div>LLM request triage<small>COMS E6998 · Research</small></div><span class="workspace-lock">⌘</span></div>
+  <div class="nav-label">WORKSPACE</div>
+  <nav aria-label="Main navigation">
+    <a href="#overview" data-view="overview" class="active"><span class="nav-icon">▦</span> Overview <span class="nav-count">06</span></a>
+    <a href="#replay" data-view="replay"><span class="nav-icon">▷</span> Replay lab <span class="nav-count">24</span></a>
+    <a href="#audit" data-view="audit"><span class="nav-icon">≋</span> Decision audit</a>
+  </nav>
+  <div class="side-study"><div class="tiny-label">CURRENT STUDY</div><strong>Peak-heavy / 8×</strong><p>Frozen policies.<br>Real inference. Saved traces.</p><div class="side-study-rule"></div><span class="status-dot"></span> All six seeds complete</div>
+  <div class="hardware"><span class="chip-icon">▧</span><div>V100 <span>16 GB</span><small>Qwen2.5 · 0.5B · vLLM</small></div></div>
+  <div class="side-footer">Built from reproducible evidence<span>Snapshot · 02 DEC 2026</span></div>
+</aside>
+<main>
+  <header class="topbar"><div><span class="breadcrumb">Research</span><span class="slash">/</span><strong id="breadcrumb-view">Overview</strong></div><div class="top-actions"><span class="saved-badge"><span class="status-dot"></span> Saved experiment</span><a class="repo-link" href="https://github.com/xfgao210/llm-request-triage/pull/16" target="_blank" rel="noreferrer">View study <span>↗</span></a></div></header>
+  <div id="error" role="alert" hidden></div>
+  <div id="app" aria-busy="true"><div class="loading"><span class="loading-ring"></span>Loading the evidence…</div></div>
+  <footer class="page-footer"><span><span class="status-dot"></span> Offline analysis · no GPU jobs or cloud requests</span><a href="https://github.com/xfgao210/llm-request-triage/tree/codex/real-llm-backend/results/real-training-six-seeds-20261130" target="_blank" rel="noreferrer">Source data & methodology ↗</a></footer>
+</main>
+<div id="tooltip" role="tooltip" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="app.js"></script>
+</body></html>
