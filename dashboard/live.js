@@ -1,0 +1,152 @@
+const $ = id => document.getElementById(id);
+const fmt = (n,d=0) => Number(n||0).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+let backend={ready:false},run={phase:'idle'},streamReady=false,starting=false,lastSequence=-1;
+let history=[],transitions=[],runId=null;
+const localPage=['localhost','127.0.0.1'].includes(location.hostname);
+let apiBase=localPage?location.origin:'',accessKey='',streamController=null,connectionVersion=0;
+function api(path,options={}){
+  if(!apiBase)throw Error('Connect a GPU backend first.');
+  return fetch(apiBase+path,{...options,mode:'cors',credentials:'omit',cache:'no-store',
+    headers:{...options.headers,...(accessKey?{Authorization:'Bearer '+accessKey}:{})}});
+}
+const active = () => starting || run.phase==='running';
+
+function chart(){
+  const W=760,H=310,L=48,R=20,T=43,B=257;
+  const end=Math.max(32,(run.elapsed_s||0)+2),peak=Math.max(100,...history.map(s=>s.queued||0));
+  const max=Math.ceil(peak/100)*100,x=v=>L+v/end*(W-L-R),y=v=>B-v/max*(B-T);
+  let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Live queue size and actual selected modes">`;
+  if((run.pattern||$('pattern').value)==='pulse')svg+=`<rect x="${x(10)}" y="${T}" width="${x(20)-x(10)}" height="${B-T}" fill="#f4d5a5" opacity=".17"/><text x="${x(15)}" y="${T+17}" text-anchor="middle" font-size="10" fill="#b39b70">PLANNED BURST</text>`;
+  for(let i=0;i<=4;i++){const v=max*i/4;svg+=`<line class="gridline" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${L-10}" y="${y(v)+4}" text-anchor="end">${fmt(v)}</text>`;}
+  for(let i=0;i<=4;i++){const v=end*i/4;svg+=`<text class="axis" x="${x(v)}" y="282" text-anchor="middle">${fmt(v)}s</text>`;}
+  let mode=0,since=0;
+  for(const t of [...transitions,{time:run.elapsed_s||0,to:null}]){
+    svg+=`<rect x="${x(since)}" y="21" width="${Math.max(0,x(t.time)-x(since))}" height="8" rx="1" fill="${mode?'#bba2e1':'#9fd3bf'}"/>`;
+    mode=t.to;since=t.time;
+  }
+  if(history.length){
+    const points=history.map(s=>`${x(s.elapsed_s)},${y(s.queued)}`).join(' '),last=history.at(-1);
+    svg+=`<polygon points="${L},${B} ${points} ${x(last.elapsed_s)},${B}" fill="#148d7c" opacity=".09"/><polyline points="${points}" fill="none" stroke="#148d7c" stroke-width="2"/><circle cx="${x(last.elapsed_s)}" cy="${y(last.queued)}" r="4.5" fill="#148d7c" stroke="white" stroke-width="2"/>`;
+  }else svg+=`<text x="390" y="150" text-anchor="middle" font-size="12" fill="#a2afbd">Launch requests to see new measurements</text>`;
+  svg+='<text class="axis" x="390" y="305" text-anchor="middle">Elapsed wall-clock time →</text></svg>';
+  $('live-chart').innerHTML=svg;
+}
+
+function render(){
+  $('start').disabled=!backend.ready||!streamReady||active();
+  $('start').textContent=starting?'Connecting…':`Launch ${fmt($('count').value)} requests ↗`;
+  $('stop').disabled=!active()||starting;
+  for(const id of ['seed','count','pattern'])$(id).disabled=active();
+  $('connect').disabled=active();
+  $('apply-connection').disabled=active();
+  $('endpoint').disabled=active();$('access-key').disabled=active();
+  $('connection').className=`live-connection ${backend.ready?'ready':''}`;
+  $('connection').textContent=backend.ready?`Connected · ${backend.model} · ${backend.stack || "OpenAI-compatible API"}${backend.gpu ? " · " + backend.gpu : ""}`:backend.message||'Backend is not connected.';
+  $('side-status').textContent=backend.ready?'Backend connected':'Backend not connected';
+  const launched=Boolean(run.id);
+  $('current-mode').textContent=launched?(run.mode?'DQN':'FCFS'):'STANDBY';
+  $('mode-card').classList.toggle('dqn',Boolean(run.mode));
+  $('mode-note').textContent=launched?(run.mode?'The learned selector has chosen the frozen admission DQN.':'The learned selector is holding FCFS. Switching is never forced.'):'Connect a backend, then launch requests.';
+  $('switch-count').textContent=`${fmt(run.switches)} switches`;
+  $('elapsed').textContent=`${fmt(run.elapsed_s,1)} s`;
+  $('queued').textContent=fmt(run.queued);
+  $('inflight').innerHTML=`${fmt(run.inflight)}<small>/ 32</small>`;
+  const attainment=run.phase==='complete'?run.final_attainment:(run.arrived?run.on_time/run.arrived:null);
+  $('attainment').innerHTML=attainment==null?'—':`${fmt(attainment*100,1)}<small>%</small>`;
+  $('attainment-note').textContent=run.phase==='complete'?'Final attainment · all arrivals':'Pending requests are not yet on time';
+  const phase=run.phase==='running'?(run.elapsed_s<10?'WARMUP':run.elapsed_s<20?'BURST':run.elapsed_s<30?'RECOVERY':'DRAINING'):run.phase.toUpperCase();
+  $('phase').textContent=$('pattern').value==='steady'&&run.phase==='running'&&run.elapsed_s<30?'STEADY TRAFFIC':phase;
+  $('counters').innerHTML=[['Arrived',`${fmt(run.arrived)} / ${fmt(run.total)}`],['Admitted',fmt(run.admitted)],['Completed',fmt(run.completed)],['On time',fmt(run.on_time)],['Dropped',fmt(run.dropped)],['DEFER decisions',fmt(run.defer_decisions)],['Errors',fmt(run.errors)],['Recent arrivals',`${fmt(run.recent_rps,1)} req/s`],['Reference rate',`${fmt(run.reference_rps,1)} req/s`]].map(([k,v])=>`<div class="snapshot-row"><span>${k}</span><strong>${v}</strong></div>`).join('');
+  $('action').textContent=run.last_action==null?'—':['ADMIT','DEFER','DROP'][run.last_action];
+  $('action-info').textContent=run.last_action==null?'No admission decision yet.':`${run.admit_feasible?'ADMIT was feasible.':'ADMIT was masked by the concurrency limit.'} Last selector/action call: ${fmt(run.last_decision_ms,3)} ms.`;
+  if(transitions.length){
+    $('transitions').className='';
+    $('transitions').innerHTML=[...transitions].reverse().slice(0,50).map(t=>`<div class="transition"><span class="${t.to?'to-dqn':'to-fcfs'}">${t.to?'FCFS → DQN':'DQN → FCFS'}</span><span>${fmt(t.time,2)} s <small>· queue ${fmt(t.queue)}</small></span></div>`).join('');
+  }else{
+    $('transitions').className='empty';
+    $('transitions').textContent=launched?'No mode changes observed. The selector may stay in FCFS.':'No transitions yet.';
+  }
+  if(run.message)$('run-message').textContent=run.message;
+  else if(active())$('run-message').textContent='New requests are being processed. Telemetry is observational; policy weights are frozen.';
+  $('run-message').classList.toggle('failed',run.phase==='failed');
+  chart();
+}
+
+function accept(next){
+  if((!next.id&&runId)||(next.id&&next.id!==runId)){runId=next.id;history=[];transitions=[];}
+  if(next.id&&next.phase==='running'){
+    if((next.switches||0)>(run.switches||0))transitions.push({time:next.mode_since_s,to:next.mode,queue:next.queued});
+    if(history.length&&next.elapsed_s===history.at(-1).elapsed_s)history[history.length-1]=next;
+    else history.push(next);
+  }
+  run=next;render();
+}
+
+async function health(){
+  $('connection').textContent='Checking the model server…';
+  try{
+    const response=await api('/api/health');if(!response.ok)throw Error(`HTTP ${response.status}: ${await response.text()}`);
+    const result=await response.json();backend=result.backend;
+    if(!active()&&!run.id)accept(result.run);else render();
+  }catch(error){backend={ready:false,message:apiBase?`Cannot connect: ${error.message}`:'Connect a GPU backend below to launch real requests.'};render();}
+}
+
+async function connectStream(version){
+  while(version===connectionVersion&&apiBase){
+    streamController=new AbortController();
+    try{
+      const response=await api('/api/events',{signal:streamController.signal});
+      if(!response.ok)throw Error(`HTTP ${response.status}`);
+      const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';
+      lastSequence=-1;streamReady=true;$('stream-status').textContent='TELEMETRY CONNECTED';$('stream-status').className='pill green';render();
+      try{
+        while(version===connectionVersion){
+          const {value,done}=await reader.read();if(done)break;
+          buffer+=decoder.decode(value,{stream:true});
+          let split;
+          while((split=buffer.indexOf('\n\n'))>=0){
+            const frame=buffer.slice(0,split);buffer=buffer.slice(split+2);
+            if(!frame.startsWith('data: '))continue;
+            const message=JSON.parse(frame.slice(6));if(message.seq<lastSequence)continue;
+            lastSequence=message.seq;backend=message.backend;accept(message.run);
+          }
+        }
+      }finally{await reader.cancel();}
+    }catch(error){if(version!==connectionVersion)return;}
+    if(version!==connectionVersion)return;
+    streamReady=false;$('stream-status').textContent='TELEMETRY DISCONNECTED';$('stream-status').className='pill amber';render();
+    await new Promise(resolve=>setTimeout(resolve,2000));
+  }
+}
+
+$('apply-connection').addEventListener('click',()=>{
+  try{
+    const url=new URL($('endpoint').value.trim()||location.origin);
+    if((url.protocol!=='https:'&&!(localPage&&url.protocol==='http:'&&['127.0.0.1','localhost'].includes(url.hostname)))||url.username||url.password||url.search||url.hash||url.pathname!=='/')throw Error('Use an HTTPS controller origin without a path, credentials, or query.');
+    connectionVersion++;streamController?.abort();streamReady=false;
+    apiBase=url.origin;accessKey=$('access-key').value.trim();
+    run={phase:'idle'};runId=null;history=[];transitions=[];
+    health();connectStream(connectionVersion);
+  }catch(error){$('connection').textContent=error.message;}
+});
+
+$('connect').addEventListener('click',health);
+for(const id of ['count','pattern'])$(id).addEventListener('change',render);
+$('start').addEventListener('click',async()=>{
+  starting=true;render();
+  try{
+    const response=await api('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({seed:Number($('seed').value),requests:Number($('count').value),pattern:$('pattern').value})});
+    if(!response.ok)throw Error(await response.text());
+    const next=await response.json();if(run.id!==next.id)accept(next);
+  }catch(error){$('run-message').textContent=error.message;}
+  finally{starting=false;render();}
+});
+$('stop').addEventListener('click',async()=>{
+  $('stop').disabled=true;
+  try{const response=await api('/api/stop',{method:'POST'});if(!response.ok)throw Error(await response.text());accept(await response.json());}
+  catch(error){$('run-message').textContent=error.message;render();}
+});
+window.addEventListener('pagehide',()=>{connectionVersion++;streamController?.abort();});
+if(localPage){$('endpoint').value=apiBase;connectStream(connectionVersion);}
+else{$('remote-settings').open=true;$('stream-status').textContent='CONNECT A BACKEND';}
+render();health();

@@ -1,5 +1,7 @@
 # LLM Triage — Experiment Observatory
 
+For new GPU requests and live selector telemetry, see [Live learned-switch demo](LIVE_DEMO.md).
+
 A dependency-free dashboard for the completed six-seed real-backend study.
 The interface and charts use saved evidence. Playback never calls an inference
 endpoint, starts training, or creates cloud resources.

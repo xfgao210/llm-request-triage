@@ -30,10 +30,11 @@ jobs:
           node validate.mjs
           node --check app.js
           node --check server.mjs
+          node --check live.js
       - name: Prepare public assets
         run: |
           mkdir _site
-          cp index.html styles.css app.js data.json _site/
+          cp index.html styles.css app.js data.json live.html live.css live.js _site/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

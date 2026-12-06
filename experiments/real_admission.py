@@ -88,7 +88,9 @@ class RealAdmission:
         ]
         return np.clip(np.asarray(values, dtype=np.float32), -10, 10)
 
-    async def run(self, workload, actor, *, observe=None):
+    async def run(self, workload, actor, *, observe=None, progress=None, progress_interval_s=.25):
+        if progress is not None and progress_interval_s <= 0:
+            raise ValueError('Progress interval must be positive')
         rows, horizon = workload['requests'], workload['horizon_s']
         if not rows or horizon <= 0:
             raise ValueError('Need a nonempty positive-duration workload')
@@ -104,6 +106,30 @@ class RealAdmission:
         index = drops = errors = completed = 0
         reward_pending, total_reward, latency_ema = 0., 0., 0.
         previous = None
+        admitted = defers = on_time = switches = 0
+        last_emit, mode, mode_since = -float('inf'), 0, 0.
+        last_action, admit_feasible, decision_ms = None, None, 0.
+
+        def emit(force=False):
+            nonlocal last_emit
+            if progress is None:
+                return
+            stamp = time.perf_counter()-origin
+            if not force and stamp-last_emit < progress_interval_s:
+                return
+            last_emit = stamp
+            current = sum(t > stamp-2 for t in recent)/2
+            reference = sum(stamp-12 < t <= stamp-2 for t in recent)/10
+            progress(dict(elapsed_s=stamp, total=len(rows), arrived=index,
+                          queued=len(queue), inflight=len(active), admitted=admitted,
+                          completed=completed-errors, errors=errors, on_time=on_time,
+                          dropped=drops, defer_decisions=defers, mode=mode,
+                          mode_since_s=mode_since, switches=switches,
+                          recent_rps=current, reference_rps=reference,
+                          last_action=last_action, admit_feasible=admit_feasible,
+                          last_decision_ms=decision_ms))
+
+        emit(force=True)
         try:
             while index < len(rows) or queue or active:
                 now = time.perf_counter()-origin
@@ -116,6 +142,7 @@ class RealAdmission:
                     if task.done():
                         result = task.result(); del active[task]; results.append(result)
                         completed += 1; errors += int(result['error'] is not None)
+                        on_time += int(result['on_time'])
                         latency_ema = (.9*latency_ema + .1*result['latency_s']
                                        if completed > 1 else result['latency_s'])
                         reward_pending += 1. if result['on_time'] else -1.
@@ -135,7 +162,16 @@ class RealAdmission:
                                     actor.learning_mask(mask, now) if hasattr(actor, 'learning_mask') else mask,
                                     now-old_now)
                         total_reward += reward_pending; reward_pending = 0.
+                    decision_started = time.perf_counter() if progress is not None else None
                     action, learn_action = actor(state.copy(), mask.copy(), now)
+                    changed = False
+                    if progress is not None:
+                        decision_ms = (time.perf_counter()-decision_started)*1000
+                        selected = learn_action if getattr(actor, 'policy', None) in ('burst','learned') else int(getattr(actor, 'policy', None) == 'dqn')
+                        changed = selected != mode
+                        if changed:
+                            mode, mode_since, switches = selected, now, switches+1
+                        last_action, admit_feasible = int(action), bool(mask[ADMIT])
                     if action not in (0,1,2) or not mask[action]:
                         raise ValueError(f'Actor chose masked action {action}')
                     previous = (state, learn_action, now)
@@ -143,10 +179,12 @@ class RealAdmission:
                                           action=int(action), learning_action=int(learn_action),
                                           arrivals=index, drops_before=drops))
                     if action == ADMIT:
+                        admitted += 1
                         queue.remove(candidate)
                         task = asyncio.create_task(self.complete(candidate, origin))
                         active[task] = candidate
                     elif action == DEFER:
+                        defers += 1
                         candidate['defers'] += 1; candidate['ready_s'] = now+self.retry
                         reward_pending -= .02*self.retry
                     else:
@@ -154,18 +192,28 @@ class RealAdmission:
                         results.append(dict(request_id=candidate['request_id'],
                                             arrival_s=candidate['arrival_s'], completion_s=now,
                                             dropped=True, on_time=False, error=None))
+                    emit(force=changed)
                     await asyncio.sleep(0)
                     continue
                 # Wake for actual completions, arrivals, or a deferred request becoming eligible.
                 wake = [rows[index]['arrival_s']] if index < len(rows) else []
                 wake += [r['ready_s'] for r in queue if r['ready_s'] > now]
                 timeout = max(.001, min(wake)-now) if wake else .1
+                emit()
+                if progress is not None:
+                    timeout = min(timeout, progress_interval_s)
                 if active:
                     await asyncio.wait(active, timeout=timeout, return_when=asyncio.FIRST_COMPLETED)
                 else:
                     await asyncio.sleep(timeout)
             # Preserve trailing quiet time, so paired episodes have the same arrival horizon.
-            await asyncio.sleep(max(0, horizon-(time.perf_counter()-origin)))
+            if progress is None:
+                await asyncio.sleep(max(0, horizon-(time.perf_counter()-origin)))
+            else:
+                while time.perf_counter()-origin < horizon:
+                    emit()
+                    await asyncio.sleep(min(progress_interval_s, max(0, horizon-(time.perf_counter()-origin))))
+                emit(force=True)
             if previous is not None:
                 state, action, stamp = previous
                 if observe:
