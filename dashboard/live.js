@@ -39,6 +39,7 @@ function chart(){
 }
 
 function render(){
+  if(embedded)parent.postMessage({type:'triage:status',phase:run.phase},location.origin);
   $('start').disabled=!backend.ready||!streamReady||active();
   $('start').textContent=starting?'Connecting…':`Launch ${fmt($('count').value)} requests ↗`;
   $('stop').disabled=!active()||starting;

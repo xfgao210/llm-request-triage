@@ -3,7 +3,7 @@ const LABEL = {fcfs:'FCFS',dqn:'Admission DQN',burst:'Burst switching',learned:'
 const SHORT = {fcfs:'FCFS',dqn:'DQN',burst:'Burst',learned:'Learned'};
 const COLOR = {fcfs:'#60738b',dqn:'#6790ce',burst:'#29a68a',learned:'#9473df'};
 const state = {view:'overview',load:8,gain:false,seed:27,policy:'learned',time:0,playing:false,speed:12,limit:10};
-let data, frame, lastFrame, toastTimer, liveFrame;
+let data, frame, lastFrame, toastTimer, liveFrame, livePhase='idle';
 const app = document.querySelector('#app');
 const fmt = (v,d=2) => Number(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const num = v => fmt(v,0);
@@ -163,14 +163,22 @@ function render(){
   document.querySelector('#context-status').textContent=live?'Connection status is shown in the demo':'All six seeds complete';
   document.querySelector('.breadcrumb').textContent=live?'Demo':'Research';
   document.querySelector('.saved-badge').textContent=live?'Live backend required':'Saved experiment';
-  document.querySelector('.page-footer>span').textContent=live?'Live controls · inference runs only when launched':'Offline analysis · no GPU jobs or cloud requests';
+  updateLiveStatus();
   document.querySelector('.hardware').hidden=live;
   hideTip();
 }
 function navigate(view){if(!['overview','replay','audit','live'].includes(view))view='overview';stop();state.view=view;state.limit=10;render();window.scrollTo({top:0,behavior:'instant'});}
 function go(view){if(location.hash===`#${view}`)navigate(view);else location.hash=view;}
+function updateLiveStatus(){
+  document.querySelector('#live-nav-status').hidden=livePhase!=='running';
+  document.querySelector('.page-footer>span').textContent=livePhase==='running'?'Live demo running · switching tabs does not stop requests':state.view==='live'?'Live controls · inference runs only when launched':'Offline analysis · no GPU jobs or cloud requests';
+}
 window.addEventListener('message',event=>{
-  if(event.origin!==location.origin||event.source!==liveFrame?.contentWindow||event.data?.type!=='triage:height')return;
+  if(event.origin!==location.origin||event.source!==liveFrame?.contentWindow)return;
+  if(event.data?.type==='triage:status'&&['idle','running','complete','cancelled','failed'].includes(event.data.phase)){
+    livePhase=event.data.phase;updateLiveStatus();return;
+  }
+  if(event.data?.type!=='triage:height')return;
   const height=Number(event.data.height);
   if(Number.isFinite(height)&&height>0&&height<20000)liveFrame.style.height=`${Math.ceil(height)}px`;
 });
