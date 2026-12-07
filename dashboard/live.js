@@ -8,7 +8,7 @@ if(embedded){
   document.body.classList.add('embedded');
   const resize=new ResizeObserver(()=>parent.postMessage({type:'triage:height',height:document.querySelector('main').getBoundingClientRect().height},location.origin));
   resize.observe(document.querySelector('main'));
-}else if(!localPage){location.replace('index.html?v=20261206-nav3#live');}
+}else if(!localPage){location.replace('index.html?v=20261207-preview1#live');}
 let apiBase=localPage&&!embedded?location.origin:'',accessKey='',streamController=null,connectionVersion=0;
 function api(path,options={}){
   if(!apiBase)throw Error('Connect a GPU backend first.');
@@ -40,10 +40,12 @@ function chart(){
 
 function render(){
   if(embedded)parent.postMessage({type:'triage:status',phase:run.phase},location.origin);
-  $('start').disabled=!backend.ready||!streamReady||active();
-  $('start').textContent=starting?'Connecting…':`Launch ${fmt($('count').value)} requests ↗`;
+  const preview=$('run-mode').value==='preview',unsupported=preview&&backend.ready&&backend.preview_seconds!==30;
+  $('start').disabled=!backend.ready||!streamReady||active()||unsupported;
+  $('start').textContent=starting?'Connecting…':preview?'Start 30 s presentation ↗':`Launch ${fmt($('count').value)} requests ↗`;
+  $('setup-note').textContent=unsupported?'Restart the controller to enable 30-second presentation mode. The connected server is an older version.':preview?'Recommended: seed 27 · 1,000 requests · pulse traffic. Stops at 30 s and cancels unfinished work; switching is not guaranteed.':'Full run: waits for the queue to drain. This can take more than 100 seconds at high load.';
   $('stop').disabled=!active()||starting;
-  for(const id of ['seed','count','pattern'])$(id).disabled=active();
+  for(const id of ['seed','count','pattern','run-mode'])$(id).disabled=active();
   $('connect').disabled=active();
   $('apply-connection').disabled=active();
   $('endpoint').disabled=active();$('access-key').disabled=active();
@@ -51,6 +53,7 @@ function render(){
   $('connection').textContent=backend.ready?`Connected · ${backend.model} · ${backend.stack || "OpenAI-compatible API"}${backend.gpu ? " · " + backend.gpu : ""}`:backend.message||'Backend is not connected.';
   $('side-status').textContent=backend.ready?'Backend connected':'Backend not connected';
   const launched=Boolean(run.id);
+  $('mode-label').textContent=run.phase==='running'?'SELECTOR IS CURRENTLY USING':'LAST OBSERVED SELECTOR MODE';
   $('current-mode').textContent=launched?(run.mode?'DQN':'FCFS'):'STANDBY';
   $('mode-card').classList.toggle('dqn',Boolean(run.mode));
   $('mode-note').textContent=launched?(run.mode?'The learned selector has chosen the frozen admission DQN.':'The learned selector is holding FCFS. Switching is never forced.'):'Connect a backend, then launch requests.';
@@ -60,10 +63,12 @@ function render(){
   $('inflight').innerHTML=`${fmt(run.inflight)}<small>/ 32</small>`;
   const attainment=run.phase==='complete'?run.final_attainment:(run.arrived?run.on_time/run.arrived:null);
   $('attainment').innerHTML=attainment==null?'—':`${fmt(attainment*100,1)}<small>%</small>`;
-  $('attainment-note').textContent=run.phase==='complete'?'Final attainment · all arrivals':'Pending requests are not yet on time';
+  $('attainment-note').textContent=run.phase==='preview_complete'?'Partial at cutoff · not final attainment':run.phase==='complete'?'Final attainment · all arrivals':'Pending requests are not yet on time';
   const phase=run.phase==='running'?(run.elapsed_s<10?'WARMUP':run.elapsed_s<20?'BURST':run.elapsed_s<30?'RECOVERY':'DRAINING'):run.phase.toUpperCase();
-  $('phase').textContent=$('pattern').value==='steady'&&run.phase==='running'&&run.elapsed_s<30?'STEADY TRAFFIC':phase;
-  $('counters').innerHTML=[['Arrived',`${fmt(run.arrived)} / ${fmt(run.total)}`],['Admitted',fmt(run.admitted)],['Completed',fmt(run.completed)],['On time',fmt(run.on_time)],['Dropped',fmt(run.dropped)],['DEFER decisions',fmt(run.defer_decisions)],['Errors',fmt(run.errors)],['Recent arrivals',`${fmt(run.recent_rps,1)} req/s`],['Reference rate',`${fmt(run.reference_rps,1)} req/s`]].map(([k,v])=>`<div class="snapshot-row"><span>${k}</span><strong>${v}</strong></div>`).join('');
+  $('phase').textContent=run.phase==='preview_complete'?'PREVIEW ENDED · PARTIAL':run.phase==='running'&&run.run_mode==='preview'?`${phase} · ${fmt(Math.max(0,30-run.elapsed_s))}s LEFT`:(run.pattern||$('pattern').value)==='steady'&&run.phase==='running'&&run.elapsed_s<30?'STEADY TRAFFIC':phase;
+  const counters=[['Arrived',`${fmt(run.arrived)} / ${fmt(run.total)}`],['Admitted',fmt(run.admitted)],['Completed',fmt(run.completed)],['On time',fmt(run.on_time)],['Dropped',fmt(run.dropped)],['DEFER decisions',fmt(run.defer_decisions)],['Errors',fmt(run.errors)],['Recent arrivals',`${fmt(run.recent_rps,1)} req/s`],['Reference rate',`${fmt(run.reference_rps,1)} req/s`]];
+  if(run.phase==='preview_complete')counters.push(['Cancelled unfinished',fmt(run.cancelled_unfinished)],['Waiting at cutoff',fmt(run.queued_at_cutoff)],['In flight at cutoff',fmt(run.inflight_at_cutoff)]);
+  $('counters').innerHTML=counters.map(([k,v])=>`<div class="snapshot-row"><span>${k}</span><strong>${v}</strong></div>`).join('');
   $('action').textContent=run.last_action==null?'—':['ADMIT','DEFER','DROP'][run.last_action];
   $('action-info').textContent=run.last_action==null?'No admission decision yet.':`${run.admit_feasible?'ADMIT was feasible.':'ADMIT was masked by the concurrency limit.'} Last selector/action call: ${fmt(run.last_decision_ms,3)} ms.`;
   if(transitions.length){
@@ -136,11 +141,11 @@ $('apply-connection').addEventListener('click',()=>{
 });
 
 $('connect').addEventListener('click',health);
-for(const id of ['count','pattern'])$(id).addEventListener('change',render);
+for(const id of ['count','pattern','run-mode'])$(id).addEventListener('change',render);
 $('start').addEventListener('click',async()=>{
   notice='';starting=true;render();
   try{
-    const response=await api('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({seed:Number($('seed').value),requests:Number($('count').value),pattern:$('pattern').value})});
+    const response=await api('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({seed:Number($('seed').value),requests:Number($('count').value),pattern:$('pattern').value,run_mode:$('run-mode').value})});
     if(!response.ok)throw Error(await response.text());
     const next=await response.json();if(run.id!==next.id)accept(next);
   }catch(error){notice=error.message;}
