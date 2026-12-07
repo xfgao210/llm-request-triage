@@ -24,7 +24,6 @@ from llm_triage.rl.dqn import DQN
 ROOT = Path(__file__).resolve().parents[1]
 MODEL = 'Qwen/Qwen2.5-0.5B-Instruct'
 SEEDS = (7, 17, 27, 37, 47, 57)
-PREVIEW_SECONDS = 30.
 
 
 def workload(plan, count, pattern):
@@ -89,7 +88,6 @@ class Demo:
             self.backend = dict(ready=found is not None, model=found,
                                 stack=payload.get('backend','OpenAI-compatible API'),
                                 gpu=payload.get('gpu'),
-                                preview_seconds=PREVIEW_SECONDS,
                                 model_revision=payload.get('model_revision'),
                                 message='Ready for real HTTP inference' if found else f'Expected model: {MODEL}')
         except (aiohttp.ClientError, asyncio.TimeoutError, KeyError, ValueError):
@@ -118,7 +116,6 @@ class Demo:
                 raise RuntimeError('A backend request failed. Demo stopped; inspect the saved status before retrying.')
         case = workload(self.plan,config['requests'],config['pattern'])
         metadata = dict(policy='learned', seed=config['seed'], pattern=config['pattern'],
-                        run_mode=config['run_mode'], preview_seconds=PREVIEW_SECONDS if config['run_mode']=='preview' else None,
                         requests=config['requests'], horizon_s=case['horizon_s'], slo_s=5.,
                         max_inflight=32, max_run_seconds=self.max_seconds,
                         model=MODEL, plan_sha256=self.plan_hash, checkpoints=hashes,
@@ -131,7 +128,7 @@ class Demo:
                             slo_s=5., retry_s=.25, max_defers=20, timeout_s=min(120,self.max_seconds))
         try:
             result = await asyncio.wait_for(env.run(case,
-                                                   actor, progress=progress), timeout=min(self.max_seconds,PREVIEW_SECONDS) if config['run_mode']=='preview' else self.max_seconds)
+                                                   actor, progress=progress), timeout=self.max_seconds)
             result.update(metadata)
             (run_dir/'result.json').write_text(json.dumps(result)+'\n',encoding='utf8')
             self.publish(phase='complete', final_attainment=result['attainment'],
@@ -140,15 +137,8 @@ class Demo:
             self.publish(phase='cancelled', cancelled_inflight=self.state['inflight'], inflight=0,
                          message='Run stopped. Outstanding client requests were cancelled; the model server remains running.')
         except asyncio.TimeoutError:
-            if config['run_mode']=='preview' and self.max_seconds>=PREVIEW_SECONDS:
-                unfinished=self.state['arrived']-self.state['completed']-self.state['dropped']-self.state['errors']
-                self.publish(phase='preview_complete', queued_at_cutoff=self.state['queued'],
-                             inflight_at_cutoff=self.state['inflight'], cancelled_unfinished=unfinished,
-                             queued=0, inflight=0,
-                             message=f'{PREVIEW_SECONDS:g}-second preview ended. {unfinished} unfinished requests were cancelled. The chart stops at the cutoff; these are partial observations, not final performance results.')
-            else:
-                self.publish(phase='failed', inflight=0,
-                             message=f'Run reached the {self.max_seconds}-second limit. Client requests were cancelled; the model server remains running.')
+            self.publish(phase='failed', inflight=0,
+                         message=f'Run reached the {self.max_seconds}-second limit. Client requests were cancelled; the model server remains running.')
         except Exception as error:
             self.publish(phase='failed', inflight=0, message=str(error) or type(error).__name__)
         finally:
@@ -251,18 +241,15 @@ def create_app(base_url='http://127.0.0.1:8000', artifacts=None, output=None, ma
         if not isinstance(config, dict):
             raise web.HTTPBadRequest(text='Expected an object')
         seed, count, pattern = config.get('seed',27), config.get('requests',1000), config.get('pattern','pulse')
-        run_mode=config.get('run_mode','full')
         if type(seed) is not int or seed not in SEEDS or type(count) is not int or not 20 <= count <= 2000 or pattern not in ('pulse','steady'):
             raise web.HTTPBadRequest(text='Choose a saved seed, 20–2000 requests, and pulse or steady traffic')
-        if run_mode not in ('full','preview'):
-            raise web.HTTPBadRequest(text='Choose preview or full run mode')
         async with demo.lock:
             if demo.task and not demo.task.done():
                 raise web.HTTPConflict(text='A run is already active')
             models, hashes = demo.models(seed)
             if not (await demo.probe())['ready']:
                 raise web.HTTPServiceUnavailable(text=demo.backend['message'])
-            config = dict(seed=seed, requests=count, pattern=pattern,run_mode=run_mode)
+            config = dict(seed=seed, requests=count, pattern=pattern)
             demo.state = dict(phase='running', policy='learned', id=dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+uuid.uuid4().hex[:6],
                               **config, elapsed_s=0, total=count, arrived=0, queued=0, inflight=0,
                               admitted=0, completed=0, on_time=0, dropped=0, defer_decisions=0,

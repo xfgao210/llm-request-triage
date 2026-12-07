@@ -149,7 +149,7 @@ function render(){
   if(live){
     if(!liveFrame){
       liveFrame=document.createElement('iframe');
-      liveFrame.title='Live learned-switch controls';liveFrame.src='live.html?embed=1&v=20261207-preview1';
+      liveFrame.title='Live learned-switch controls';liveFrame.src='live.html?embed=1&v=20261207-rollback1';
       liveFrame.className='live-frame';liveRoot.append(liveFrame);
     }
   }else app.innerHTML=`<div>${state.view==='overview'?overview():state.view==='replay'?replay():audit()}</div>`;
@@ -175,7 +175,7 @@ function updateLiveStatus(){
 }
 window.addEventListener('message',event=>{
   if(event.origin!==location.origin||event.source!==liveFrame?.contentWindow)return;
-  if(event.data?.type==='triage:status'&&['idle','running','complete','preview_complete','cancelled','failed'].includes(event.data.phase)){
+  if(event.data?.type==='triage:status'&&['idle','running','complete','cancelled','failed'].includes(event.data.phase)){
     livePhase=event.data.phase;updateLiveStatus();return;
   }
   if(event.data?.type!=='triage:height')return;

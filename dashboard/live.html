@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Learned switch · Live control room</title><link rel="stylesheet" href="styles.css?v=20261207-preview1"><link rel="stylesheet" href="live.css?v=20261207-preview1"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Learned switch · Live control room</title><link rel="stylesheet" href="styles.css?v=20261207-rollback1"><link rel="stylesheet" href="live.css?v=20261207-rollback1"></head>
 <body>
 <aside class="sidebar">
   <a class="brand" href="live.html"><span class="brand-mark"><i></i><i></i><i></i><i></i></span><span>triage<span class="brand-dot">.</span><small>LIVE CONTROL ROOM</small></span></a>
@@ -20,13 +20,11 @@
       <div class="filter-group"><label for="seed" class="filter-label">CHECKPOINT</label><select id="seed" class="select"><option>7</option><option>17</option><option selected>27</option><option>37</option><option>47</option><option>57</option></select></div>
       <div class="filter-group"><label for="count" class="filter-label">REQUESTS</label><select id="count" class="select"><option value="300">300</option><option value="1000" selected>1,000</option><option value="2000">2,000</option></select></div>
       <div class="filter-group"><label for="pattern" class="filter-label">TRAFFIC</label><select id="pattern" class="select"><option value="pulse">Calm → burst → recovery</option><option value="steady">Steady arrivals</option></select></div>
-      <div class="filter-group"><label for="run-mode" class="filter-label">DURATION</label><select id="run-mode" class="select"><option value="preview" selected>30 s presentation</option><option value="full">Full run + drain</option></select></div>
       <div class="live-buttons"><button id="start" class="button primary" disabled>Launch requests ↗</button><button id="stop" class="button live-stop" disabled>Stop</button></div>
     </section>
-    <p id="setup-note" class="setup-note">Recommended: seed 27 · 1,000 requests · pulse traffic. Presentation mode stops at 30 s; unfinished requests are cancelled.</p>
     <div class="live-profile"><span>30 s arrival window</span><span>5 s completion SLO</span><span>0.25 s defer</span><span>5% causal drop cap</span><span>No policy updates</span></div>
     <section class="live-primary">
-      <article class="panel mode-card" id="mode-card"><div class="tiny-label" id="mode-label">SELECTOR IS CURRENTLY USING</div><div id="current-mode">STANDBY</div><p id="mode-note">Connect a backend, then launch requests.</p><div class="mode-meta"><span id="switch-count">0 switches</span><span id="elapsed">0.0 s</span></div></article>
+      <article class="panel mode-card" id="mode-card"><div class="tiny-label">SELECTOR IS CURRENTLY USING</div><div id="current-mode">STANDBY</div><p id="mode-note">Connect a backend, then launch requests.</p><div class="mode-meta"><span id="switch-count">0 switches</span><span id="elapsed">0.0 s</span></div></article>
       <article class="metric"><div class="label">Waiting for admission</div><div class="value" id="queued">0</div><div class="foot">Actual client queue, sampled live</div></article>
       <article class="metric"><div class="label">Requests in flight</div><div class="value" id="inflight">0<small>/ 32</small></div><div class="foot">Client tasks, not GPU occupancy</div></article>
       <article class="metric"><div class="label">On time / arrived so far</div><div class="value" id="attainment">—</div><div class="foot" id="attainment-note">Pending requests are not yet on time</div></article>
@@ -37,4 +35,4 @@
     <div id="run-message" class="bottom-caption" role="status">Ready for a backend connection. No inference requests have been submitted.</div>
   </div>
   <footer class="page-footer"><span>Real requests only when launched</span><span>Stopping requests leaves the model server running.</span></footer>
-</main><script type="module" src="live.js?v=20261207-preview1"></script></body></html>
+</main><script type="module" src="live.js?v=20261207-rollback1"></script></body></html>

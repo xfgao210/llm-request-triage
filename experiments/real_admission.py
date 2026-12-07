@@ -220,9 +220,6 @@ class RealAdmission:
                     observe(state, action, reward_pending, np.zeros(len(FEATURES)), True,
                             np.ones(3, dtype=bool), time.perf_counter()-origin-stamp)
                 total_reward += reward_pending
-        except asyncio.CancelledError:
-            emit(force=True)
-            raise
         finally:
             for task in active:
                 task.cancel()
