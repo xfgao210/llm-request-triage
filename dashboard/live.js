@@ -8,7 +8,7 @@ if(embedded){
   document.body.classList.add('embedded');
   const resize=new ResizeObserver(()=>parent.postMessage({type:'triage:height',height:document.querySelector('main').getBoundingClientRect().height},location.origin));
   resize.observe(document.querySelector('main'));
-}else if(!localPage){location.replace('index.html?v=20261207-present2#live');}
+}else if(!localPage){location.replace('index.html?v=20261207-present3#live');}
 let apiBase=localPage&&!embedded?location.origin:'',accessKey='',streamController=null,connectionVersion=0;
 function api(path,options={}){
   if(!apiBase)throw Error('Connect a GPU backend first.');
@@ -99,11 +99,13 @@ function renderComparison(){
 }
 
 function accept(next){
+  if(next.comparison)completedRuns=next.comparison;
   const fresh=Boolean(next.id&&next.id!==runId);
+  const previousSwitches=fresh?0:(run.switches||0);
   if((!next.id&&runId)||(next.id&&next.id!==runId)){runId=next.id;history=[];transitions=[];}
   if(fresh){$('seed').value=String(next.seed);$('pattern').value=next.pattern;$('policy').value=next.policy||'learned';if(next.pattern!=='trace8')$('count').value=String(next.requests);}
   if(next.id&&next.phase==='running'){
-    if((next.switches||0)>(run.switches||0))transitions.push({time:next.mode_since_s,to:next.mode,queue:next.queued});
+    if((next.switches||0)>previousSwitches)transitions.push({time:next.mode_since_s,to:next.mode,queue:next.queued});
     if(history.length&&next.elapsed_s===history.at(-1).elapsed_s)history[history.length-1]=next;
     else history.push(next);
   }
