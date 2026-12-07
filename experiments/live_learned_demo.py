@@ -28,13 +28,13 @@ SEEDS = (7, 17, 27, 37, 47, 57)
 
 def workload(plan, count, pattern):
     """A demonstration workload, explicitly separate from the frozen study."""
-    source = next(c for c in plan['cases'] if c['split'] == 'test')['requests']
-    if pattern == 'pulse16':
-        if count != 3600:
-            raise ValueError('The 16x burst profile requires exactly 3600 requests')
-        warm, burst = 200, 3200
-    else:
-        warm, burst = count//10, count*8//10
+    test = next(c for c in plan['cases'] if c['split'] == 'test')
+    if pattern == 'trace8':
+        return dict(test, pattern=pattern, multiplier=8,
+                    horizon_s=test['horizon_s']/8,
+                    requests=[dict(r, arrival_s=r['arrival_s']/8) for r in test['requests']])
+    source = test['requests']
+    warm, burst = count//10, count*8//10
     rows = []
     for i in range(count):
         if pattern == 'steady':
@@ -63,6 +63,7 @@ class Demo:
         self.plan_hash = hashlib.sha256(self.plan_path.read_bytes()).hexdigest()
         self.max_seconds, self.api_key = max_seconds, api_key
         self.session = self.task = None
+        self.completed_runs = []
         self.lock = asyncio.Lock()
         self.listeners = set()
         self.streams = set()
@@ -94,7 +95,6 @@ class Demo:
                                 stack=payload.get('backend','OpenAI-compatible API'),
                                 gpu=payload.get('gpu'),
                                 model_revision=payload.get('model_revision'),
-                                supports_burst16=True,
                                 message='Ready for real HTTP inference' if found else f'Expected model: {MODEL}')
         except (aiohttp.ClientError, asyncio.TimeoutError, KeyError, ValueError):
             self.backend = dict(ready=False, model=None, message='Cannot reach the configured model server. Start the backend or open its SSH tunnel, then reconnect.')
@@ -121,15 +121,15 @@ class Demo:
             if snapshot['errors']:
                 raise RuntimeError('A backend request failed. Demo stopped; inspect the saved status before retrying.')
         case = workload(self.plan,config['requests'],config['pattern'])
-        metadata = dict(policy='learned', seed=config['seed'], pattern=config['pattern'],
+        metadata = dict(policy=config['policy'], seed=config['seed'], pattern=config['pattern'],
                         requests=config['requests'], horizon_s=case['horizon_s'], slo_s=5.,
                         max_inflight=32, max_run_seconds=self.max_seconds,
                         model=MODEL, plan_sha256=self.plan_hash, checkpoints=hashes,
                         backend=dict(self.backend),
                         learning_updates=0, synthetic_token_prompts=True,
-                        comparison_scope='Interactive pulse demonstration; not the original frozen study protocol')
+                        comparison_scope=('Previously inspected peak-heavy test trace at 8x; fresh GPU inference' if config['pattern']=='trace8' else 'Interactive pulse demonstration'))
         (run_dir/'config.json').write_text(json.dumps(metadata,indent=2)+'\n',encoding='utf8')
-        actor = Actor('learned', models[0], selector=models[1])
+        actor = Actor(config['policy'], models[0], selector=models[1])
         env = RealAdmission(self.session, self.url, MODEL, max_inflight=32,
                             slo_s=5., retry_s=.25, max_defers=20, timeout_s=min(120,self.max_seconds))
         try:
@@ -137,7 +137,9 @@ class Demo:
                                                    actor, progress=progress), timeout=self.max_seconds)
             result.update(metadata)
             (run_dir/'result.json').write_text(json.dumps(result)+'\n',encoding='utf8')
-            self.publish(phase='complete', final_attainment=result['attainment'],
+            summary = dict(id=self.state['id'], policy=config['policy'], seed=config['seed'], pattern=config['pattern'], requests=len(case['requests']), attainment=result['attainment'], on_time=result['on_time'], dropped=result['drops'], errors=result['errors'], p95_latency_s=result['p95_latency_s'], elapsed_s=result['elapsed_s'], switches=self.state['switches'])
+            self.completed_runs.append(summary)
+            self.publish(phase='complete', comparison=self.completed_runs[-12:], final_attainment=result['attainment'],
                          p95_latency_s=result['p95_latency_s'], message='Real-request run completed. No learning updates were performed.')
         except asyncio.CancelledError:
             self.publish(phase='cancelled', cancelled_inflight=self.state['inflight'], inflight=0,
@@ -223,7 +225,7 @@ def create_app(base_url='http://127.0.0.1:8000', artifacts=None, output=None, ma
 
     async def health(request):
         backend = await demo.probe()
-        return web.json_response(dict(backend=backend, run=demo.state, seeds=list(SEEDS), max_requests=3600))
+        return web.json_response(dict(backend=backend, run=demo.state, seeds=list(SEEDS), max_requests=2000, supports_comparison=True, completed_runs=demo.completed_runs[-12:]))
 
     async def options(request):
         return web.Response(status=204)
@@ -247,18 +249,20 @@ def create_app(base_url='http://127.0.0.1:8000', artifacts=None, output=None, ma
         if not isinstance(config, dict):
             raise web.HTTPBadRequest(text='Expected an object')
         seed, count, pattern = config.get('seed',27), config.get('requests',1000), config.get('pattern','pulse')
-        valid_count = type(count) is int and ((pattern=='pulse16' and count==3600) or (pattern in ('pulse','steady') and 20<=count<=2000))
-        if type(seed) is not int or seed not in SEEDS or not valid_count:
-            raise web.HTTPBadRequest(text='Use 3600 requests for the 16x burst, or 20–2000 requests for pulse/steady traffic')
+        policy = config.get('policy','learned')
+        if pattern == 'trace8':
+            count = len(next(c for c in demo.plan['cases'] if c['split']=='test')['requests'])
+        if policy not in ('fcfs','learned','burst') or type(seed) is not int or seed not in SEEDS or type(count) is not int or (pattern != 'trace8' and not 20 <= count <= 2000) or pattern not in ('pulse','steady','trace8'):
+            raise web.HTTPBadRequest(text='Choose a saved seed, 20–2000 requests, and pulse or steady traffic')
         async with demo.lock:
             if demo.task and not demo.task.done():
                 raise web.HTTPConflict(text='A run is already active')
             models, hashes = demo.models(seed)
             if not (await demo.probe())['ready']:
                 raise web.HTTPServiceUnavailable(text=demo.backend['message'])
-            config = dict(seed=seed, requests=count, pattern=pattern)
-            demo.state = dict(phase='running', policy='learned', id=dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+uuid.uuid4().hex[:6],
-                              **config, elapsed_s=0, total=count, arrived=0, queued=0, inflight=0,
+            config = dict(seed=seed, requests=count, pattern=pattern, policy=policy)
+            demo.state = dict(phase='running', id=dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+uuid.uuid4().hex[:6],
+                              **config, comparison=demo.completed_runs[-12:], elapsed_s=0, total=count, arrived=0, queued=0, inflight=0,
                               admitted=0, completed=0, on_time=0, dropped=0, defer_decisions=0,
                               errors=0, mode=0, switches=0, recent_rps=0, reference_rps=0)
             demo.publish()

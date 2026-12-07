@@ -74,14 +74,6 @@ cannot run this local API.
 
 ## Present it
 
-The **16× burst** option fixes traffic at 20 → 320 → 20 requests/second in three
-10-second stages, or 200 + 3,200 + 200 = 3,600 requests. Selecting it sets and
-locks the request count. Relative to the 2,000-request 8× pulse, calm traffic is
-unchanged and peak traffic doubles. The model still decides all switches.
-The token-length cohort grows with the request count, so these demos are not a
-paired policy benchmark. This ratio describes burst versus calm, not acceleration
-of the original evaluation trace.
-
 1. Check that the green connection bar names the actual model and backend.
 2. Start with seed 27 and 1,000 requests using **Calm → burst → recovery**.
 3. Point to the current mode and queue. The burst starts at 10 seconds and ends
@@ -134,3 +126,22 @@ timing and switch points will vary with backend load.
 **Stop** cancels client work; it leaves the model server loaded. Close both
 server terminals with Ctrl+C when finished. If using a cloud VM, shut down or
 delete it separately. This demo does not provision cloud resources.
+
+## Presentation comparison
+
+Select checkpoint **27** and **Original peak-heavy trace · 8×**. Run **FCFS
+baseline**, then **Learned switch**. Each run sends the same 10,435 arrival and
+token-length pairs over 112.5 seconds to the real backend. Allow extra time for
+the queue to drain. The comparison panel retains completed runs for the life of
+the controller process and shows all matching runs, including unsuccessful
+policy comparisons. Stop cancels a run; cancelled runs are not scored.
+
+The purple mode bands and transition log show actual DQN selections. The main
+outcome is the fraction of all arrivals completed within 5 seconds. Drops stay
+in that denominator. The trace was previously inspected during the study; this
+is an illustrative case, not a new held-out test or a guarantee of improvement.
+Synthetic prompt token IDs preserve the recorded input/output lengths.
+
+The rule-based **Dynamic switch** is a separate option from **Learned switch**.
+Both retain the same 2-second minimum mode hold and admission limits. The 16×
+profile has been removed.
