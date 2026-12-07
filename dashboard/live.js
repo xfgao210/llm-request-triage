@@ -8,7 +8,7 @@ if(embedded){
   document.body.classList.add('embedded');
   const resize=new ResizeObserver(()=>parent.postMessage({type:'triage:height',height:document.querySelector('main').getBoundingClientRect().height},location.origin));
   resize.observe(document.querySelector('main'));
-}else if(!localPage){location.replace('index.html?v=20261207-present1#live');}
+}else if(!localPage){location.replace('index.html?v=20261207-present2#live');}
 let apiBase=localPage&&!embedded?location.origin:'',accessKey='',streamController=null,connectionVersion=0;
 function api(path,options={}){
   if(!apiBase)throw Error('Connect a GPU backend first.');
@@ -42,6 +42,9 @@ function render(){
   if(embedded)parent.postMessage({type:'triage:status',phase:run.phase},location.origin);
   $('start').disabled=!backend.ready||!streamReady||active();
   const trace=$('pattern').value==='trace8';
+  const traceOption=$('count').querySelector('[value="10435"]');traceOption.hidden=!trace;
+  if(trace){if($('count').value!=='10435')$('count').dataset.normal=$('count').value;$('count').value='10435';}
+  else if($('count').value==='10435')$('count').value=$('count').dataset.normal||'1000';
   $('horizon-note').textContent=trace?'112.5 s arrival window':'30 s arrival window';
   $('start').textContent=starting?'Connecting…':`Launch ${fmt(trace?10435:$('count').value)} requests ↗`;
   $('stop').disabled=!active()||starting;
@@ -96,6 +99,7 @@ function renderComparison(){
 }
 
 function accept(next){
+  const fresh=Boolean(next.id&&next.id!==runId);
   if((!next.id&&runId)||(next.id&&next.id!==runId)){runId=next.id;history=[];transitions=[];}
   if(fresh){$('seed').value=String(next.seed);$('pattern').value=next.pattern;$('policy').value=next.policy||'learned';if(next.pattern!=='trace8')$('count').value=String(next.requests);}
   if(next.id&&next.phase==='running'){

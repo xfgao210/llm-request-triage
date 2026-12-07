@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Learned switch · Live control room</title><link rel="stylesheet" href="styles.css?v=20261207-present1"><link rel="stylesheet" href="live.css?v=20261207-present1"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Learned switch · Live control room</title><link rel="stylesheet" href="styles.css?v=20261207-present2"><link rel="stylesheet" href="live.css?v=20261207-present2"></head>
 <body>
 <aside class="sidebar">
   <a class="brand" href="live.html"><span class="brand-mark"><i></i><i></i><i></i><i></i></span><span>triage<span class="brand-dot">.</span><small>LIVE CONTROL ROOM</small></span></a>
@@ -19,7 +19,7 @@
     <section class="filter-bar" aria-label="Workload controls">
       <div class="filter-group"><label for="seed" class="filter-label">CHECKPOINT</label><select id="seed" class="select"><option>7</option><option>17</option><option selected>27</option><option>37</option><option>47</option><option>57</option></select></div>
       <div class="filter-group"><label for="policy" class="filter-label">POLICY</label><select id="policy" class="select"><option value="learned">Learned switch</option><option value="fcfs">FCFS baseline</option><option value="burst">Dynamic switch (rule)</option></select></div>
-      <div class="filter-group"><label for="count" class="filter-label">REQUESTS</label><select id="count" class="select"><option value="300">300</option><option value="1000" selected>1,000</option><option value="2000">2,000</option></select></div>
+      <div class="filter-group"><label for="count" class="filter-label">REQUESTS</label><select id="count" class="select"><option value="10435" hidden>10,435 (fixed trace)</option><option value="300">300</option><option value="1000" selected>1,000</option><option value="2000">2,000</option></select></div>
       <div class="filter-group"><label for="pattern" class="filter-label">TRAFFIC</label><select id="pattern" class="select"><option value="trace8" selected>Original peak-heavy trace · 8×</option><option value="pulse">Calm → burst → recovery</option><option value="steady">Steady arrivals</option></select></div>
       <div class="live-buttons"><button id="start" class="button primary" disabled>Launch requests ↗</button><button id="stop" class="button live-stop" disabled>Stop</button></div>
     </section>
@@ -37,4 +37,4 @@
     <div id="run-message" class="bottom-caption" role="status">Ready for a backend connection. No inference requests have been submitted.</div>
   </div>
   <footer class="page-footer"><span>Real requests only when launched</span><span>Stopping requests leaves the model server running.</span></footer>
-</main><script type="module" src="live.js?v=20261207-present1"></script></body></html>
+</main><script type="module" src="live.js?v=20261207-present2"></script></body></html>
