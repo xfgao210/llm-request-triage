@@ -8,7 +8,7 @@ if(embedded){
   document.body.classList.add('embedded');
   const resize=new ResizeObserver(()=>parent.postMessage({type:'triage:height',height:document.querySelector('main').getBoundingClientRect().height},location.origin));
   resize.observe(document.querySelector('main'));
-}else if(!localPage){location.replace('index.html?v=20261207-present3#live');}
+}else if(!localPage){location.replace('index.html?v=20261207-present4#live');}
 let apiBase=localPage&&!embedded?location.origin:'',accessKey='',streamController=null,connectionVersion=0;
 function api(path,options={}){
   if(!apiBase)throw Error('Connect a GPU backend first.');
@@ -39,7 +39,7 @@ function chart(){
 }
 
 function render(){
-  if(embedded)parent.postMessage({type:'triage:status',phase:run.phase},location.origin);
+  if(embedded)parent.postMessage({type:'triage:status',phase:run.phase,ready:Boolean(backend.ready)},location.origin);
   $('start').disabled=!backend.ready||!streamReady||active();
   const trace=$('pattern').value==='trace8';
   const traceOption=$('count').querySelector('[value="10435"]');traceOption.hidden=!trace;

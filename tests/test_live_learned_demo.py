@@ -68,7 +68,8 @@ async def serve(app):
     return runner,f'http://127.0.0.1:{site._server.sockets[0].getsockname()[1]}'
 
 
-def test_real_http_controls_sse_and_frozen_checkpoint_roundtrip(tmp_path,monkeypatch):
+@pytest.mark.parametrize('policy,expected_mode', [('learned',1),('fcfs',0)])
+def test_real_http_controls_sse_and_frozen_checkpoint_roundtrip(tmp_path,monkeypatch,policy,expected_mode):
     monkeypatch.delenv('TRIAGE_API_KEY',raising=False)
     artifacts=tmp_path/'artifacts';inputs(artifacts)
     original=live.workload
@@ -97,7 +98,7 @@ def test_real_http_controls_sse_and_frozen_checkpoint_roundtrip(tmp_path,monkeyp
                 health=await (await client.get(front+'/api/health')).json()
                 assert health['backend']['ready']
                 async with client.get(front+'/api/events') as events:
-                    response=await client.post(front+'/api/run',json=dict(seed=27,requests=20,pattern='pulse'))
+                    response=await client.post(front+'/api/run',json=dict(seed=27,requests=20,pattern='pulse',policy=policy))
                     assert response.status==202
                     observed=[]
                     async with asyncio.timeout(3):
@@ -109,13 +110,15 @@ def test_real_http_controls_sse_and_frozen_checkpoint_roundtrip(tmp_path,monkeyp
                     assert final['phase']=='complete'
                     assert final['arrived']==final['admitted']==final['completed']==final['on_time']==20
                     assert final['errors']==final['dropped']==final['queued']==final['inflight']==0
-                    assert final['mode']==1 and final['switches']==1
+                    assert final['mode']==expected_mode and final['switches']==expected_mode
+                    assert final['comparison'][-1]['policy']==policy
+                    assert final['comparison'][-1]['on_time']==20
                     assert len(calls)==20 and all(c['stream'] and c['ignore_eos'] for c in calls)
-                    assert any(v['run']['mode']==1 and v['run']['phase']=='running' for v in observed)
+                    assert any(v['run']['mode']==expected_mode and v['run']['phase']=='running' for v in observed)
                     assert all(v['run']['inflight']<=32 for v in observed)
                     batch=await (await client.get(front+'/api/snapshots?since=-1')).json()
                     assert batch['events'][-1]['run']['phase']=='complete'
-                    assert any(v['run']['mode']==1 for v in batch['events'])
+                    assert any(v['run']['mode']==expected_mode for v in batch['events'])
                     assert (await client.get(front+'/../pyproject.toml')).status==404
                     assert (await client.get(front+'/live.html')).status==200
             assert before=={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in artifacts.glob('*.npz')}
