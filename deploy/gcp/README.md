@@ -1,5 +1,7 @@
 # Real-backend experiments on GCP
 
+For the interactive dashboard backend, see [Temporary GPU presentation host](LIVE_DEMO.md).
+
 The completed experiments used one V100-SXM2-16GB with pinned Qwen2.5-0.5B-Instruct
 weights. Start with the [results notebook](../../notebooks/dynamic_switching_results.ipynb),
 [six-seed report](../../results/real-training-six-seeds-20261130/README.md), and
