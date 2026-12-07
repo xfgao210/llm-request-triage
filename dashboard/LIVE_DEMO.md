@@ -145,3 +145,23 @@ Synthetic prompt token IDs preserve the recorded input/output lengths.
 The rule-based **Dynamic switch** is a separate option from **Learned switch**.
 Both retain the same 2-second minimum mode hold and admission limits. The 16×
 profile has been removed.
+
+### GCP rehearsal, December 7
+
+Two counterbalanced pairs used FCFS → learned, then learned → FCFS.
+
+| Pair | FCFS on time | Learned on time | Learned switches |
+| --- | ---: | ---: | ---: |
+| 1 | 12.11% (1,264) | 16.64% (1,736) | 14 |
+| 2 | 11.92% (1,244) | 24.70% (2,577) | 20 |
+
+Each episode contained 10,435 arrivals and zero backend errors. Learned dropped
+223 and 278 requests; FCFS dropped none. Full runs took about 131–132 seconds.
+These are all four rehearsal runs, not a filtered subset. The variation remains
+substantial, and this single previously inspected trace does not establish a
+general advantage. See `results/live-demo-seed27-20261207/summary.json`.
+
+For a short presentation, review the completed comparisons first, then start a
+new learned-switch run and discuss the first 30 seconds while it continues. The
+first DQN transition occurred at about 10 seconds in both rehearsals; it is not
+forced or guaranteed. Leave the run active to obtain a final score.
