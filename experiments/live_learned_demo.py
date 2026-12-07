@@ -29,7 +29,12 @@ SEEDS = (7, 17, 27, 37, 47, 57)
 def workload(plan, count, pattern):
     """A demonstration workload, explicitly separate from the frozen study."""
     source = next(c for c in plan['cases'] if c['split'] == 'test')['requests']
-    warm, burst = count//10, count*8//10
+    if pattern == 'pulse16':
+        if count != 3600:
+            raise ValueError('The 16x burst profile requires exactly 3600 requests')
+        warm, burst = 200, 3200
+    else:
+        warm, burst = count//10, count*8//10
     rows = []
     for i in range(count):
         if pattern == 'steady':
@@ -89,6 +94,7 @@ class Demo:
                                 stack=payload.get('backend','OpenAI-compatible API'),
                                 gpu=payload.get('gpu'),
                                 model_revision=payload.get('model_revision'),
+                                supports_burst16=True,
                                 message='Ready for real HTTP inference' if found else f'Expected model: {MODEL}')
         except (aiohttp.ClientError, asyncio.TimeoutError, KeyError, ValueError):
             self.backend = dict(ready=False, model=None, message='Cannot reach the configured model server. Start the backend or open its SSH tunnel, then reconnect.')
@@ -217,7 +223,7 @@ def create_app(base_url='http://127.0.0.1:8000', artifacts=None, output=None, ma
 
     async def health(request):
         backend = await demo.probe()
-        return web.json_response(dict(backend=backend, run=demo.state, seeds=list(SEEDS), max_requests=2000))
+        return web.json_response(dict(backend=backend, run=demo.state, seeds=list(SEEDS), max_requests=3600))
 
     async def options(request):
         return web.Response(status=204)
@@ -241,8 +247,9 @@ def create_app(base_url='http://127.0.0.1:8000', artifacts=None, output=None, ma
         if not isinstance(config, dict):
             raise web.HTTPBadRequest(text='Expected an object')
         seed, count, pattern = config.get('seed',27), config.get('requests',1000), config.get('pattern','pulse')
-        if type(seed) is not int or seed not in SEEDS or type(count) is not int or not 20 <= count <= 2000 or pattern not in ('pulse','steady'):
-            raise web.HTTPBadRequest(text='Choose a saved seed, 20–2000 requests, and pulse or steady traffic')
+        valid_count = type(count) is int and ((pattern=='pulse16' and count==3600) or (pattern in ('pulse','steady') and 20<=count<=2000))
+        if type(seed) is not int or seed not in SEEDS or not valid_count:
+            raise web.HTTPBadRequest(text='Use 3600 requests for the 16x burst, or 20–2000 requests for pulse/steady traffic')
         async with demo.lock:
             if demo.task and not demo.task.done():
                 raise web.HTTPConflict(text='A run is already active')

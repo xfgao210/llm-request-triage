@@ -60,6 +60,19 @@ def inputs(path):
             features=list(FEATURES),actions=[a.value for a in ACTIONS],plan_sha256=digest))
 
 
+def test_16x_profile_keeps_calm_fixed_and_doubles_the_2000_request_burst():
+    plan={'cases':[{'split':'test','requests':[dict(input_tokens=5,output_tokens=3)]}]}
+    normal=live.workload(plan,2000,'pulse')['requests']
+    stronger=live.workload(plan,3600,'pulse16')['requests']
+    def counts(rows):return [sum(a<=r['arrival_s']<b for r in rows) for a,b in ((0,10),(10,20),(20,30))]
+    assert counts(normal)==[200,1600,200]
+    assert counts(stronger)==[200,3200,200]
+    assert all(stronger[i]['arrival_s']<stronger[i+1]['arrival_s'] for i in range(3599))
+    assert all(r['input_tokens']==5 and r['output_tokens']==3 for r in stronger)
+    assert stronger[201]['arrival_s']-stronger[200]['arrival_s']==pytest.approx(1/320)
+    with pytest.raises(ValueError,match='exactly 3600'):live.workload(plan,2000,'pulse16')
+
+
 async def serve(app):
     runner = web.AppRunner(app)
     await runner.setup()
@@ -137,6 +150,8 @@ def test_disconnected_backend_rejects_launch_and_cross_origin_controls(tmp_path,
                 assert not (await (await client.get(url+'/api/health')).json())['backend']['ready']
                 assert (await client.post(url+'/api/run',json=dict(seed=27,requests=20))).status==503
                 assert (await client.post(url+'/api/run',json=dict(seed=27,requests=2001))).status==400
+                assert (await client.post(url+'/api/run',json=dict(seed=27,requests=3600,pattern='pulse'))).status==400
+                assert (await client.post(url+'/api/run',json=dict(seed=27,requests=2000,pattern='pulse16'))).status==400
                 assert (await client.post(url+'/api/run',json={},headers={'Origin':'https://other.example'})).status==403
             assert app[live.DEMO_KEY].task is None and not (tmp_path/'runs').exists()
         finally:await runner.cleanup()
@@ -158,7 +173,8 @@ def test_busy_run_cannot_overlap_and_stop_cancels_client_tasks(tmp_path,monkeypa
         server,front=await serve(app)
         try:
             async with ClientSession() as client:
-                assert (await client.post(front+'/api/run',json=dict(seed=27,requests=20))).status==202
+                started=await client.post(front+'/api/run',json=dict(seed=27,requests=3600,pattern='pulse16'))
+                assert started.status==202 and (await started.json())['pattern']=='pulse16'
                 assert (await client.post(front+'/api/run',json=dict(seed=27,requests=20))).status==409
                 stopped=await (await client.post(front+'/api/stop')).json()
                 assert stopped['phase']=='cancelled' and stopped['inflight']==0

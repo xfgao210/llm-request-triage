@@ -141,7 +141,7 @@ chmod 755 /usr/local/bin/cloudflared
 cat > /etc/systemd/system/triage-tunnel.service <<'UNIT'
 [Unit]
 After=triage-live.service network-online.target
-Requires=triage-live.service
+Wants=triage-live.service
 [Service]
 User=triagesvc
 ExecStart=/usr/local/bin/cloudflared tunnel --url http://127.0.0.1:4174 --no-autoupdate --protocol http2

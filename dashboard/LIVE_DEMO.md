@@ -74,6 +74,14 @@ cannot run this local API.
 
 ## Present it
 
+The **16× burst** option fixes traffic at 20 → 320 → 20 requests/second in three
+10-second stages, or 200 + 3,200 + 200 = 3,600 requests. Selecting it sets and
+locks the request count. Relative to the 2,000-request 8× pulse, calm traffic is
+unchanged and peak traffic doubles. The model still decides all switches.
+The token-length cohort grows with the request count, so these demos are not a
+paired policy benchmark. This ratio describes burst versus calm, not acceleration
+of the original evaluation trace.
+
 1. Check that the green connection bar names the actual model and backend.
 2. Start with seed 27 and 1,000 requests using **Calm → burst → recovery**.
 3. Point to the current mode and queue. The burst starts at 10 seconds and ends

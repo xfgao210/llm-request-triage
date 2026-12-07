@@ -1,14 +1,14 @@
 const $ = id => document.getElementById(id);
 const fmt = (n,d=0) => Number(n||0).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 let backend={ready:false},run={phase:'idle'},streamReady=false,starting=false,lastSequence=-1,notice='';
-let history=[],transitions=[],runId=null;
+let history=[],transitions=[],runId=null,previousNormalCount='1000';
 const localPage=['localhost','127.0.0.1'].includes(location.hostname);
 const embedded=new URLSearchParams(location.search).get('embed')==='1'&&window.parent!==window;
 if(embedded){
   document.body.classList.add('embedded');
   const resize=new ResizeObserver(()=>parent.postMessage({type:'triage:height',height:document.querySelector('main').getBoundingClientRect().height},location.origin));
   resize.observe(document.querySelector('main'));
-}else if(!localPage){location.replace('index.html?v=20261207-rollback1#live');}
+}else if(!localPage){location.replace('index.html?v=20261207-burst16#live');}
 let apiBase=localPage&&!embedded?location.origin:'',accessKey='',streamController=null,connectionVersion=0;
 function api(path,options={}){
   if(!apiBase)throw Error('Connect a GPU backend first.');
@@ -22,7 +22,7 @@ function chart(){
   const end=Math.max(32,(run.elapsed_s||0)+2),peak=Math.max(100,...history.map(s=>s.queued||0));
   const max=Math.ceil(peak/100)*100,x=v=>L+v/end*(W-L-R),y=v=>B-v/max*(B-T);
   let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Live queue size and actual selected modes">`;
-  if((run.pattern||$('pattern').value)==='pulse')svg+=`<rect x="${x(10)}" y="${T}" width="${x(20)-x(10)}" height="${B-T}" fill="#f4d5a5" opacity=".17"/><text x="${x(15)}" y="${T+17}" text-anchor="middle" font-size="10" fill="#b39b70">PLANNED BURST</text>`;
+  if((run.pattern||$('pattern').value).startsWith('pulse'))svg+=`<rect x="${x(10)}" y="${T}" width="${x(20)-x(10)}" height="${B-T}" fill="#f4d5a5" opacity=".17"/><text x="${x(15)}" y="${T+17}" text-anchor="middle" font-size="10" fill="#b39b70">PLANNED BURST</text>`;
   for(let i=0;i<=4;i++){const v=max*i/4;svg+=`<line class="gridline" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${L-10}" y="${y(v)+4}" text-anchor="end">${fmt(v)}</text>`;}
   for(let i=0;i<=4;i++){const v=end*i/4;svg+=`<text class="axis" x="${x(v)}" y="282" text-anchor="middle">${fmt(v)}s</text>`;}
   let mode=0,since=0;
@@ -40,10 +40,14 @@ function chart(){
 
 function render(){
   if(embedded)parent.postMessage({type:'triage:status',phase:run.phase},location.origin);
-  $('start').disabled=!backend.ready||!streamReady||active();
+  const strongBurst=$('pattern').value==='pulse16',unsupported=strongBurst&&backend.ready&&!backend.supports_burst16;
+  $('start').disabled=!backend.ready||!streamReady||active()||unsupported;
+  const large=$('count').querySelector('[value="3600"]');large.hidden=large.disabled=!strongBurst;
+  $('traffic-note').textContent=unsupported?'The connected controller needs an update for the 16× profile.':strongBurst?'16× burst: 200 requests at 20 req/s → 3,200 at 320 req/s → 200 at 20 req/s. Total: 3,600.':$('pattern').value==='steady'?'Steady traffic: arrivals spread evenly over 30 seconds.':'8× burst: 10% calm → 80% burst → 10% recovery. Each stage lasts 10 seconds.';
   $('start').textContent=starting?'Connecting…':`Launch ${fmt($('count').value)} requests ↗`;
   $('stop').disabled=!active()||starting;
   for(const id of ['seed','count','pattern'])$(id).disabled=active();
+  if(strongBurst)$('count').disabled=true;
   $('connect').disabled=active();
   $('apply-connection').disabled=active();
   $('endpoint').disabled=active();$('access-key').disabled=active();
@@ -82,9 +86,11 @@ function render(){
 }
 
 function accept(next){
-  if((!next.id&&runId)||(next.id&&next.id!==runId)){runId=next.id;history=[];transitions=[];}
+  const fresh=Boolean(next.id&&next.id!==runId),previousSwitches=fresh?0:(run.switches||0);
+  if((!next.id&&runId)||fresh){runId=next.id;history=[];transitions=[];}
+  if(fresh&&next.pattern){$('seed').value=String(next.seed);$('pattern').value=next.pattern;$('count').value=String(next.requests);}
   if(next.id&&next.phase==='running'){
-    if((next.switches||0)>(run.switches||0))transitions.push({time:next.mode_since_s,to:next.mode,queue:next.queued});
+    if((next.switches||0)>previousSwitches)transitions.push({time:next.mode_since_s,to:next.mode,queue:next.queued});
     if(history.length&&next.elapsed_s===history.at(-1).elapsed_s)history[history.length-1]=next;
     else history.push(next);
   }
@@ -109,6 +115,7 @@ async function connectStream(version){
       const response=await api('/api/snapshots?since='+lastSequence,{signal:streamController.signal});
       if(!response.ok)throw Error(`HTTP ${response.status}`);
       const result=await response.json();if(version!==connectionVersion)return;
+      if(result.events.length&&result.events.at(-1).seq<lastSequence){lastSequence=-1;run={phase:'idle'};runId=null;history=[];transitions=[];}
       streamReady=true;$('stream-status').textContent='TELEMETRY CONNECTED';$('stream-status').className='pill green';
       for(const message of result.events){
         if(message.seq<lastSequence)continue;
@@ -136,7 +143,14 @@ $('apply-connection').addEventListener('click',()=>{
 });
 
 $('connect').addEventListener('click',health);
-for(const id of ['count','pattern'])$(id).addEventListener('change',render);
+$('count').addEventListener('change',()=>{previousNormalCount=$('count').value;render();});
+$('pattern').addEventListener('change',()=>{
+  if($('pattern').value==='pulse16'){
+    if($('count').value!=='3600')previousNormalCount=$('count').value;
+    $('count').value='3600';
+  }else if($('count').value==='3600')$('count').value=previousNormalCount;
+  render();
+});
 $('start').addEventListener('click',async()=>{
   notice='';starting=true;render();
   try{
