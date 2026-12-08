@@ -176,3 +176,45 @@ def test_trace8_reuses_original_arrivals_without_changing_token_lengths():
     assert result['horizon_s']==112.5
     assert result['requests']==[dict(request_id='a',arrival_s=10,input_tokens=11,output_tokens=7)]
     assert source['requests'][0]['arrival_s']==80
+
+
+def test_ab_runs_identical_workloads_sequentially_and_links_results(tmp_path,monkeypatch):
+    artifacts=tmp_path/'artifacts';inputs(artifacts)
+    monkeypatch.setattr(live,'AB_PAUSE_S',0)
+    original=live.workload
+    def tiny(plan,count,pattern):
+        case=original(plan,count,pattern);case['horizon_s']=.06
+        for i,row in enumerate(case['requests']):row['arrival_s']=i*.0005
+        return case
+    monkeypatch.setattr(live,'workload',tiny)
+    async def run():
+        calls=[]
+        async def models(request):return web.json_response(dict(data=[dict(id=live.MODEL)]))
+        async def completion(request):
+            body=await request.json();calls.append(body)
+            frames=[dict(choices=[dict(text='ok')]),dict(choices=[],usage=dict(prompt_tokens=len(body['prompt']),completion_tokens=body['max_tokens']))]
+            return web.Response(text=''.join('data: '+json.dumps(v)+'\n\n' for v in frames)+'data: [DONE]\n\n',content_type='text/event-stream')
+        mock=web.Application();mock.router.add_get('/v1/models',models);mock.router.add_post('/v1/completions',completion)
+        backend,url=await serve(mock)
+        app=live.create_app(url,artifacts,tmp_path/'runs',max_seconds=2)
+        server,front=await serve(app)
+        try:
+            async with ClientSession() as client:
+                response=await client.post(front+'/api/run',json=dict(seed=27,requests=20,policy='ab'))
+                assert response.status==202
+                started=await response.json();assert started['ab_stage']==1 and started['ab_active']
+                assert (await client.post(front+'/api/run',json=dict(seed=27,requests=20))).status==409
+                await asyncio.wait_for(app[live.DEMO_KEY].task,3)
+                demo=app[live.DEMO_KEY]
+                assert demo.state['phase']=='complete' and not demo.state['ab_active']
+                a,b=demo.completed_runs
+                assert [a['policy'],b['policy']]==['fcfs','learned']
+                assert a['ab_id']==b['ab_id']==started['ab_id']
+                assert a['on_time']==b['on_time']==20
+                assert calls[:20]==calls[20:]
+                assert len(list((tmp_path/'runs').glob('*/result.json')))==2
+                restored=live.Demo(url,artifacts,tmp_path/'runs')
+                assert len(restored.completed_runs)==2
+                assert restored.completed_runs[0]['ab_id']==a['ab_id']
+        finally:await server.cleanup();await backend.cleanup()
+    asyncio.run(run())

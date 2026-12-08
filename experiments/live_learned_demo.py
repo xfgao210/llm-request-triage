@@ -24,6 +24,7 @@ from llm_triage.rl.dqn import DQN
 ROOT = Path(__file__).resolve().parents[1]
 MODEL = 'Qwen/Qwen2.5-0.5B-Instruct'
 SEEDS = (7, 17, 27, 37, 47, 57)
+AB_PAUSE_S = 5
 
 
 def workload(plan, count, pattern):
@@ -64,6 +65,12 @@ class Demo:
         self.max_seconds, self.api_key = max_seconds, api_key
         self.session = self.task = None
         self.completed_runs = []
+        for path in sorted(self.output.glob('*/status.json')):
+            saved = json.loads(path.read_text(encoding='utf8'))
+            if saved.get('phase') == 'complete' and 'final_attainment' in saved:
+                self.completed_runs.append(dict(
+                    **{k: saved.get(k) for k in ('id','policy','seed','pattern','requests','on_time','dropped','errors','p95_latency_s','elapsed_s','switches','ab_id')},
+                    attainment=saved['final_attainment']))
         self.lock = asyncio.Lock()
         self.listeners = set()
         self.streams = set()
@@ -121,7 +128,7 @@ class Demo:
             if snapshot['errors']:
                 raise RuntimeError('A backend request failed. Demo stopped; inspect the saved status before retrying.')
         case = workload(self.plan,config['requests'],config['pattern'])
-        metadata = dict(policy=config['policy'], seed=config['seed'], pattern=config['pattern'],
+        metadata = dict(ab_id=config.get('ab_id'), policy=config['policy'], seed=config['seed'], pattern=config['pattern'],
                         requests=config['requests'], horizon_s=case['horizon_s'], slo_s=5.,
                         max_inflight=32, max_run_seconds=self.max_seconds,
                         model=MODEL, plan_sha256=self.plan_hash, checkpoints=hashes,
@@ -137,7 +144,7 @@ class Demo:
                                                    actor, progress=progress), timeout=self.max_seconds)
             result.update(metadata)
             (run_dir/'result.json').write_text(json.dumps(result)+'\n',encoding='utf8')
-            summary = dict(id=self.state['id'], policy=config['policy'], seed=config['seed'], pattern=config['pattern'], requests=len(case['requests']), attainment=result['attainment'], on_time=result['on_time'], dropped=result['drops'], errors=result['errors'], p95_latency_s=result['p95_latency_s'], elapsed_s=result['elapsed_s'], switches=self.state['switches'])
+            summary = dict(id=self.state['id'], ab_id=config.get('ab_id'), policy=config['policy'], seed=config['seed'], pattern=config['pattern'], requests=len(case['requests']), attainment=result['attainment'], on_time=result['on_time'], dropped=result['drops'], errors=result['errors'], p95_latency_s=result['p95_latency_s'], elapsed_s=result['elapsed_s'], switches=self.state['switches'])
             self.completed_runs.append(summary)
             self.publish(phase='complete', comparison=self.completed_runs[-12:], final_attainment=result['attainment'],
                          p95_latency_s=result['p95_latency_s'], message='Real-request run completed. No learning updates were performed.')
@@ -152,6 +159,30 @@ class Demo:
         finally:
             (run_dir/'telemetry.jsonl').write_text(''.join(json.dumps(s)+'\n' for s in snapshots),encoding='utf8')
             (run_dir/'status.json').write_text(json.dumps(self.state,indent=2)+'\n',encoding='utf8')
+
+    def begin(self, config, *, ab_active=False, ab_stage=None):
+        self.state = dict(phase='running', id=dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+uuid.uuid4().hex[:6],
+                          **config, ab_active=ab_active, ab_stage=ab_stage,
+                          comparison=self.completed_runs[-12:], elapsed_s=0, total=config['requests'],
+                          arrived=0, queued=0, inflight=0, admitted=0, completed=0, on_time=0,
+                          dropped=0, defer_decisions=0, errors=0, mode=0, switches=0,
+                          recent_rps=0, reference_rps=0)
+        self.publish()
+
+    async def execute_ab(self, config, models, hashes):
+        try:
+            for stage, policy in enumerate(('fcfs','learned'), 1):
+                if stage == 2:
+                    # First episode has drained. Keep the shared controller reserved.
+                    await asyncio.sleep(AB_PAUSE_S)
+                    self.begin(dict(config, policy=policy), ab_active=True, ab_stage=stage)
+                await self.execute(dict(config, policy=policy), models, hashes)
+                if self.state['phase'] != 'complete':
+                    break
+        except asyncio.CancelledError:
+            self.publish(phase='cancelled', message='A/B comparison stopped; no further leg will start.')
+        finally:
+            self.publish(ab_active=False)
 
 
 DEMO_KEY = web.AppKey('demo', Demo)
@@ -225,7 +256,7 @@ def create_app(base_url='http://127.0.0.1:8000', artifacts=None, output=None, ma
 
     async def health(request):
         backend = await demo.probe()
-        return web.json_response(dict(backend=backend, run=demo.state, seeds=list(SEEDS), max_requests=2000, supports_comparison=True, completed_runs=demo.completed_runs[-12:]))
+        return web.json_response(dict(backend=backend, run=demo.state, seeds=list(SEEDS), max_requests=2000, supports_comparison=True, supports_ab=True, completed_runs=demo.completed_runs[-12:]))
 
     async def options(request):
         return web.Response(status=204)
@@ -252,7 +283,7 @@ def create_app(base_url='http://127.0.0.1:8000', artifacts=None, output=None, ma
         policy = config.get('policy','learned')
         if pattern == 'trace8':
             count = len(next(c for c in demo.plan['cases'] if c['split']=='test')['requests'])
-        if policy not in ('fcfs','learned','burst') or type(seed) is not int or seed not in SEEDS or type(count) is not int or (pattern != 'trace8' and not 20 <= count <= 2000) or pattern not in ('pulse','steady','trace8'):
+        if policy not in ('fcfs','learned','burst','ab') or type(seed) is not int or seed not in SEEDS or type(count) is not int or (pattern != 'trace8' and not 20 <= count <= 2000) or pattern not in ('pulse','steady','trace8'):
             raise web.HTTPBadRequest(text='Choose a saved seed, 20–2000 requests, and pulse or steady traffic')
         async with demo.lock:
             if demo.task and not demo.task.done():
@@ -261,12 +292,13 @@ def create_app(base_url='http://127.0.0.1:8000', artifacts=None, output=None, ma
             if not (await demo.probe())['ready']:
                 raise web.HTTPServiceUnavailable(text=demo.backend['message'])
             config = dict(seed=seed, requests=count, pattern=pattern, policy=policy)
-            demo.state = dict(phase='running', id=dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+uuid.uuid4().hex[:6],
-                              **config, comparison=demo.completed_runs[-12:], elapsed_s=0, total=count, arrived=0, queued=0, inflight=0,
-                              admitted=0, completed=0, on_time=0, dropped=0, defer_decisions=0,
-                              errors=0, mode=0, switches=0, recent_rps=0, reference_rps=0)
-            demo.publish()
-            demo.task = asyncio.create_task(demo.execute(config,models,hashes))
+            if policy == 'ab':
+                config.update(policy='fcfs', ab_id=uuid.uuid4().hex)
+                demo.begin(config, ab_active=True, ab_stage=1)
+                demo.task = asyncio.create_task(demo.execute_ab(config,models,hashes))
+            else:
+                demo.begin(config)
+                demo.task = asyncio.create_task(demo.execute(config,models,hashes))
         return web.json_response(demo.state, status=202)
 
     async def stop(request):

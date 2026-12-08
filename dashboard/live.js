@@ -1,25 +1,25 @@
 const $ = id => document.getElementById(id);
 const fmt = (n,d=0) => Number(n||0).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 let backend={ready:false},run={phase:'idle'},streamReady=false,starting=false,lastSequence=-1,notice='';
-let history=[],transitions=[],runId=null,completedRuns=[];
+let history=[],transitions=[],runId=null,completedRuns=[],baseline=[];
 const localPage=['localhost','127.0.0.1'].includes(location.hostname);
 const embedded=new URLSearchParams(location.search).get('embed')==='1'&&window.parent!==window;
 if(embedded){
   document.body.classList.add('embedded');
   const resize=new ResizeObserver(()=>parent.postMessage({type:'triage:height',height:document.querySelector('main').getBoundingClientRect().height},location.origin));
   resize.observe(document.querySelector('main'));
-}else if(!localPage){location.replace('index.html?v=20261207-present4#live');}
+}else if(!localPage){location.replace('index.html?v=20261207-ab1#live');}
 let apiBase=localPage&&!embedded?location.origin:'',accessKey='',streamController=null,connectionVersion=0;
 function api(path,options={}){
   if(!apiBase)throw Error('Connect a GPU backend first.');
   return fetch(apiBase+path,{...options,signal:options.signal?AbortSignal.any([options.signal,AbortSignal.timeout(6000)]):AbortSignal.timeout(6000),mode:'cors',credentials:'omit',cache:'no-store',
     headers:{...options.headers,...(accessKey?{Authorization:'Bearer '+accessKey}:{})}});
 }
-const active = () => starting || run.phase==='running';
+const active = () => starting || run.phase==='running'||Boolean(run.ab_active);
 
 function chart(){
   const W=760,H=310,L=48,R=20,T=43,B=257;
-  const end=Math.max($('pattern').value==='trace8'?114:32,(run.elapsed_s||0)+2),peak=Math.max(100,...history.map(s=>s.queued||0));
+  const end=Math.max($('pattern').value==='trace8'?114:32,(run.elapsed_s||0)+2,...baseline.map(s=>s.elapsed_s+2)),peak=Math.max(100,...history.map(s=>s.queued||0),...baseline.map(s=>s.queued||0));
   const max=Math.ceil(peak/100)*100,x=v=>L+v/end*(W-L-R),y=v=>B-v/max*(B-T);
   let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Live queue size and actual selected modes">`;
   if((run.pattern||$('pattern').value)==='pulse')svg+=`<rect x="${x(10)}" y="${T}" width="${x(20)-x(10)}" height="${B-T}" fill="#f4d5a5" opacity=".17"/><text x="${x(15)}" y="${T+17}" text-anchor="middle" font-size="10" fill="#b39b70">PLANNED BURST</text>`;
@@ -30,9 +30,10 @@ function chart(){
     svg+=`<rect x="${x(since)}" y="21" width="${Math.max(0,x(t.time)-x(since))}" height="14" rx="2" fill="${mode?'#bba2e1':'#9fd3bf'}"/>`;
     mode=t.to;since=t.time;
   }
+  if(baseline.length){const points=baseline.map(s=>`${x(s.elapsed_s)},${y(s.queued)}`).join(' ');svg+=`<polyline points="${points}" fill="none" stroke="#148d7c" stroke-width="2" stroke-dasharray="5 4"/>`;}
   if(history.length){
     const points=history.map(s=>`${x(s.elapsed_s)},${y(s.queued)}`).join(' '),last=history.at(-1);
-    svg+=`<polygon points="${L},${B} ${points} ${x(last.elapsed_s)},${B}" fill="#148d7c" opacity=".09"/><polyline points="${points}" fill="none" stroke="#148d7c" stroke-width="2"/><circle cx="${x(last.elapsed_s)}" cy="${y(last.queued)}" r="4.5" fill="#148d7c" stroke="white" stroke-width="2"/>`;
+    svg+=`<polygon points="${L},${B} ${points} ${x(last.elapsed_s)},${B}" fill="#148d7c" opacity=".09"/><polyline points="${points}" fill="none" stroke="${run.policy==='learned'?'#9473df':'#148d7c'}" stroke-width="2"/><circle cx="${x(last.elapsed_s)}" cy="${y(last.queued)}" r="4.5" fill="#148d7c" stroke="white" stroke-width="2"/>`;
   }else svg+=`<text x="390" y="150" text-anchor="middle" font-size="12" fill="#a2afbd">Launch requests to see new measurements</text>`;
   svg+='<text class="axis" x="390" y="305" text-anchor="middle">Elapsed wall-clock time →</text></svg>';
   $('live-chart').innerHTML=svg;
@@ -46,7 +47,8 @@ function render(){
   if(trace){if($('count').value!=='10435')$('count').dataset.normal=$('count').value;$('count').value='10435';}
   else if($('count').value==='10435')$('count').value=$('count').dataset.normal||'1000';
   $('horizon-note').textContent=trace?'112.5 s arrival window':'30 s arrival window';
-  $('start').textContent=starting?'Connecting…':`Launch ${fmt(trace?10435:$('count').value)} requests ↗`;
+  $('ab-status').textContent=run.ab_active?`A/B leg ${run.ab_stage}/2 · ${run.policy==='fcfs'?'FCFS baseline':'Learned switch'}${run.phase==='complete'?' · draining complete; next leg starts after a 5 s pause.':''}`:$('policy').value==='ab'?'A/B runs FCFS, then learned switch on identical traffic. About 4.5 minutes for the original trace.':'Single-policy run. Use A/B to compare a matched pair automatically.';
+  $('start').textContent=starting?'Connecting…':$('policy').value==='ab'?'Start live A/B ↗':`Launch ${fmt(trace?10435:$('count').value)} requests ↗`;
   $('stop').disabled=!active()||starting;
   for(const id of ['seed','count','pattern','policy'])$(id).disabled=active();
   $('count').disabled=active()||trace;
@@ -89,7 +91,8 @@ function render(){
 }
 
 function renderComparison(){
- const rows=completedRuns.filter(r=>r.seed===Number($('seed').value)&&r.pattern===$('pattern').value&&(r.pattern==='trace8'||r.requests===Number($('count').value)));
+ const matches=completedRuns.filter(r=>r.seed===Number($('seed').value)&&r.pattern===$('pattern').value&&(r.pattern==='trace8'||r.requests===Number($('count').value)));
+ const rows=run.ab_id?matches.filter(r=>r.ab_id===run.ab_id):matches;
  if(!rows.length){$('comparison').className='empty';$('comparison').textContent='No completed runs for these settings yet.';return;}
  $('comparison').className='comparison-results';
  const names={fcfs:'FCFS',learned:'Learned switch',burst:'Dynamic switch (rule)'};
@@ -102,8 +105,10 @@ function accept(next){
   if(next.comparison)completedRuns=next.comparison;
   const fresh=Boolean(next.id&&next.id!==runId);
   const previousSwitches=fresh?0:(run.switches||0);
-  if((!next.id&&runId)||(next.id&&next.id!==runId)){runId=next.id;history=[];transitions=[];}
-  if(fresh){$('seed').value=String(next.seed);$('pattern').value=next.pattern;$('policy').value=next.policy||'learned';if(next.pattern!=='trace8')$('count').value=String(next.requests);}
+  if(fresh&&run.ab_id&&next.ab_id===run.ab_id&&run.policy==='fcfs'&&next.policy==='learned')baseline=[...history];
+  else if(fresh&&next.ab_id!==run.ab_id)baseline=[];
+  if((!next.id&&runId)||fresh){runId=next.id;history=[];transitions=[];}
+  if(fresh){$('seed').value=String(next.seed);$('pattern').value=next.pattern;$('policy').value=next.ab_id?'ab':next.policy||'learned';if(next.pattern!=='trace8')$('count').value=String(next.requests);}
   if(next.id&&next.phase==='running'){
     if((next.switches||0)>previousSwitches)transitions.push({time:next.mode_since_s,to:next.mode,queue:next.queued});
     if(history.length&&next.elapsed_s===history.at(-1).elapsed_s)history[history.length-1]=next;
@@ -130,7 +135,7 @@ async function connectStream(version){
       const response=await api('/api/snapshots?since='+lastSequence,{signal:streamController.signal});
       if(!response.ok)throw Error(`HTTP ${response.status}`);
       const result=await response.json();if(version!==connectionVersion)return;
-      if(result.events.length&&result.events.at(-1).seq<lastSequence){lastSequence=-1;run={phase:'idle'};runId=null;history=[];transitions=[];}
+      if(result.events.length&&result.events.at(-1).seq<lastSequence){lastSequence=-1;run={phase:'idle'};runId=null;history=[];transitions=[];baseline=[];}
       streamReady=true;$('stream-status').textContent='TELEMETRY CONNECTED';$('stream-status').className='pill green';
       for(const message of result.events){
         if(message.seq<lastSequence)continue;
@@ -152,7 +157,7 @@ $('apply-connection').addEventListener('click',()=>{
     connectionVersion++;streamController?.abort();streamReady=false;
     notice='';backend={ready:false,message:'Checking the configured backend…'};
     apiBase=url.origin;accessKey=$('access-key').value.trim();
-    run={phase:'idle'};runId=null;history=[];transitions=[];
+    run={phase:'idle'};runId=null;history=[];transitions=[];baseline=[];
     health();connectStream(connectionVersion);
   }catch(error){$('connection').textContent=error.message;}
 });
