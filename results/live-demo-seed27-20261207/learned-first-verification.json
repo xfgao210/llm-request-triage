@@ -1,0 +1,46 @@
+{
+  "scope": "First 20 seconds of the original 8x trace; not the full benchmark",
+  "policy_order": [
+    "learned",
+    "fcfs"
+  ],
+  "arrival_horizon_s": 20,
+  "feature_horizon_s": 112.5,
+  "requests_per_leg": 2057,
+  "slo_s": 5,
+  "seed": 27,
+  "sequential": true,
+  "learning_updates": 0,
+  "runs": [
+    {
+      "id": "20261208T002640Z-b5e55c",
+      "ab_id": "859d082b286a4c64aac047551f3fd010",
+      "policy": "learned",
+      "seed": 27,
+      "pattern": "trace20",
+      "requests": 2057,
+      "attainment": 0.7637335926105979,
+      "on_time": 1571,
+      "dropped": 91,
+      "errors": 0,
+      "p95_latency_s": 5.645489672000622,
+      "elapsed_s": 24.61941819599997,
+      "switches": 4
+    },
+    {
+      "id": "20261208T002710Z-e3988d",
+      "ab_id": "859d082b286a4c64aac047551f3fd010",
+      "policy": "fcfs",
+      "seed": 27,
+      "pattern": "trace20",
+      "requests": 2057,
+      "attainment": 0.5284394749635392,
+      "on_time": 1087,
+      "dropped": 0,
+      "errors": 0,
+      "p95_latency_s": 6.005717652000385,
+      "elapsed_s": 26.164252585000213,
+      "switches": 0
+    }
+  ]
+}
