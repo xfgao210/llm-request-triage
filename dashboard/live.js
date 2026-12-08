@@ -8,7 +8,7 @@ if(embedded){
   document.body.classList.add('embedded');
   const resize=new ResizeObserver(()=>parent.postMessage({type:'triage:height',height:document.querySelector('main').getBoundingClientRect().height},location.origin));
   resize.observe(document.querySelector('main'));
-}else if(!localPage){location.replace('index.html?v=20261207-quick1#live');}
+}else if(!localPage){location.replace('index.html?v=20261207-learned-first#live');}
 let apiBase=localPage&&!embedded?location.origin:'',accessKey='',streamController=null,connectionVersion=0;
 function api(path,options={}){
   if(!apiBase)throw Error('Connect a GPU backend first.');
@@ -30,7 +30,7 @@ function chart(){
     svg+=`<rect x="${x(since)}" y="21" width="${Math.max(0,x(t.time)-x(since))}" height="14" rx="2" fill="${mode?'#bba2e1':'#9fd3bf'}"/>`;
     mode=t.to;since=t.time;
   }
-  if(baseline.length){const points=baseline.map(s=>`${x(s.elapsed_s)},${y(s.queued)}`).join(' ');svg+=`<polyline points="${points}" fill="none" stroke="#148d7c" stroke-width="2" stroke-dasharray="5 4"/>`;}
+  if(baseline.length){const points=baseline.map(s=>`${x(s.elapsed_s)},${y(s.queued)}`).join(' ');svg+=`<polyline points="${points}" fill="none" stroke="${baseline[0]?.policy==='learned'?'#9473df':'#148d7c'}" stroke-width="2" stroke-dasharray="5 4"/>`;}
   if(history.length){
     const points=history.map(s=>`${x(s.elapsed_s)},${y(s.queued)}`).join(' '),last=history.at(-1);
     svg+=`<polygon points="${L},${B} ${points} ${x(last.elapsed_s)},${B}" fill="#148d7c" opacity=".09"/><polyline points="${points}" fill="none" stroke="${run.policy==='learned'?'#9473df':'#148d7c'}" stroke-width="2"/><circle cx="${x(last.elapsed_s)}" cy="${y(last.queued)}" r="4.5" fill="#148d7c" stroke="white" stroke-width="2"/>`;
@@ -47,7 +47,7 @@ function render(){
   if(trace){if(!['10435','2057'].includes($('count').value))$('count').dataset.normal=$('count').value;$('count').value=String(fixedCount);}
   else if(['10435','2057'].includes($('count').value))$('count').value=$('count').dataset.normal||'1000';
   $('horizon-note').textContent=short?'20 s arrival window':trace?'112.5 s arrival window':'30 s arrival window';
-  $('ab-status').textContent=run.ab_active?`A/B leg ${run.ab_stage}/2 · ${run.policy==='fcfs'?'FCFS baseline':'Learned switch'}${run.phase==='complete'?' · draining complete; next leg starts after a 5 s pause.':''}`:$('policy').value==='ab'?`A/B runs identical traffic twice. ${short?'Quick excerpt: about one minute, including queue drain.':'Full trace: about 4.5 minutes.'}`:'Single-policy run. Use A/B to compare a matched pair automatically.';
+  $('ab-status').textContent=run.ab_active?`A/B leg ${run.ab_stage}/2 · ${run.policy==='fcfs'?'FCFS baseline':'Learned switch'}${run.phase==='complete'?' · draining complete; next leg starts after a 5 s pause.':''}`:$('policy').value==='ab'?`A/B runs learned switch first, then FCFS on identical traffic. ${short?'Quick excerpt: about one minute, including queue drain.':'Full trace: about 4.5 minutes.'}`:'Single-policy run. Use A/B to compare a matched pair automatically.';
   $('start').textContent=starting?'Connecting…':$('policy').value==='ab'?'Start live A/B ↗':`Launch ${fmt(trace?fixedCount:$('count').value)} requests ↗`;
   $('stop').disabled=!active()||starting;
   for(const id of ['seed','count','pattern','policy'])$(id).disabled=active();
@@ -105,7 +105,7 @@ function accept(next){
   if(next.comparison)completedRuns=next.comparison;
   const fresh=Boolean(next.id&&next.id!==runId);
   const previousSwitches=fresh?0:(run.switches||0);
-  if(fresh&&run.ab_id&&next.ab_id===run.ab_id&&run.policy==='fcfs'&&next.policy==='learned')baseline=[...history];
+  if(fresh&&run.ab_id&&next.ab_id===run.ab_id&&run.ab_stage===1&&next.ab_stage===2)baseline=[...history];
   else if(fresh&&next.ab_id!==run.ab_id)baseline=[];
   if((!next.id&&runId)||fresh){runId=next.id;history=[];transitions=[];}
   if(fresh){$('seed').value=String(next.seed);$('pattern').value=next.pattern;$('policy').value=next.ab_id?'ab':next.policy||'learned';if(!['trace8','trace20'].includes(next.pattern))$('count').value=String(next.requests);}

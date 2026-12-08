@@ -176,7 +176,7 @@ class Demo:
 
     async def execute_ab(self, config, models, hashes):
         try:
-            for stage, policy in enumerate(('fcfs','learned'), 1):
+            for stage, policy in enumerate(('learned','fcfs'), 1):
                 if stage == 2:
                     # First episode has drained. Keep the shared controller reserved.
                     await asyncio.sleep(AB_PAUSE_S)
@@ -298,7 +298,7 @@ def create_app(base_url='http://127.0.0.1:8000', artifacts=None, output=None, ma
                 raise web.HTTPServiceUnavailable(text=demo.backend['message'])
             config = dict(seed=seed, requests=count, pattern=pattern, policy=policy)
             if policy == 'ab':
-                config.update(policy='fcfs', ab_id=uuid.uuid4().hex)
+                config.update(policy='learned', ab_id=uuid.uuid4().hex)
                 demo.begin(config, ab_active=True, ab_stage=1)
                 demo.task = asyncio.create_task(demo.execute_ab(config,models,hashes))
             else:

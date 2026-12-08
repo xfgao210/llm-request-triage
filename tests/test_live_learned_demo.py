@@ -202,13 +202,13 @@ def test_ab_runs_identical_workloads_sequentially_and_links_results(tmp_path,mon
             async with ClientSession() as client:
                 response=await client.post(front+'/api/run',json=dict(seed=27,requests=20,policy='ab'))
                 assert response.status==202
-                started=await response.json();assert started['ab_stage']==1 and started['ab_active']
+                started=await response.json();assert started['ab_stage']==1 and started['ab_active'] and started['policy']=='learned'
                 assert (await client.post(front+'/api/run',json=dict(seed=27,requests=20))).status==409
                 await asyncio.wait_for(app[live.DEMO_KEY].task,3)
                 demo=app[live.DEMO_KEY]
                 assert demo.state['phase']=='complete' and not demo.state['ab_active']
                 a,b=demo.completed_runs
-                assert [a['policy'],b['policy']]==['fcfs','learned']
+                assert [a['policy'],b['policy']]==['learned','fcfs']
                 assert a['ab_id']==b['ab_id']==started['ab_id']
                 assert a['on_time']==b['on_time']==20
                 assert calls[:20]==calls[20:]

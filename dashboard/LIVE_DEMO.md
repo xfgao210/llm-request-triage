@@ -168,15 +168,15 @@ forced or guaranteed. Leave the run active to obtain a final score.
 
 ### One-click live A/B
 
-Choose **A/B: FCFS → Learned** and click **Start live A/B**. The controller
+Choose **A/B: Learned → FCFS** and click **Start live A/B**. The controller
 reserves the GPU experiment for both legs, runs the identical workload under
-FCFS, waits 5 seconds after all clients finish, then runs learned switching.
+learned switching, waits 5 seconds after all clients finish, then runs FCFS.
 Both legs share an `ab_id`; the comparison panel displays that exact pair.
 No inference runs overlap. Each leg retains its own 180-second safety limit.
 Stopping or failing either leg prevents the next one from starting.
 
-During the second leg, the dashed green queue is the first leg's measured FCFS
-queue at the same elapsed time; the solid purple line is the new learned run.
+During the second leg, the dashed purple queue is the first leg's measured learned
+queue at the same elapsed time; the solid green line is the new FCFS run.
 This overlay compares sequential runs, not simultaneous workloads. It does not
 replay inference. Each leg sends fresh HTTP requests to the real model server.
 The original trace takes roughly 4.5 minutes for both legs. Completed results
