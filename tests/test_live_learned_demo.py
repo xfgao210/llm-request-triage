@@ -218,3 +218,12 @@ def test_ab_runs_identical_workloads_sequentially_and_links_results(tmp_path,mon
                 assert restored.completed_runs[0]['ab_id']==a['ab_id']
         finally:await server.cleanup();await backend.cleanup()
     asyncio.run(run())
+
+
+def test_quick_excerpt_retains_original_times_lengths_and_feature_clock():
+    source=dict(split='test',horizon_s=900,requests=[dict(request_id=str(i),arrival_s=t,input_tokens=11,output_tokens=7) for i,t in enumerate([0,80,159,160,800])])
+    result=live.workload({'cases':[source]},1000,'trace20')
+    assert result['horizon_s']==20
+    assert result['feature_horizon_s']==112.5
+    assert [r['arrival_s'] for r in result['requests']]==[0,10,19.875]
+    assert all(r['input_tokens']==11 and r['output_tokens']==7 for r in result['requests'])

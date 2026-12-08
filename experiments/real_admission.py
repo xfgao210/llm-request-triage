@@ -92,6 +92,9 @@ class RealAdmission:
         if progress is not None and progress_interval_s <= 0:
             raise ValueError('Progress interval must be positive')
         rows, horizon = workload['requests'], workload['horizon_s']
+        feature_horizon = workload.get('feature_horizon_s', horizon)
+        if not math.isfinite(feature_horizon) or feature_horizon <= 0:
+            raise ValueError('Feature horizon must be positive and finite')
         if not rows or horizon <= 0:
             raise ValueError('Need a nonempty positive-duration workload')
         if any(a['arrival_s'] > b['arrival_s'] for a,b in zip(rows, rows[1:])):
@@ -153,7 +156,7 @@ class RealAdmission:
                     mask = np.asarray([len(active) < self.capacity,
                                        candidate['defers'] < self.max_defers,
                                        drop_allowed(index, drops)], dtype=bool)
-                    state = self.features(candidate, queue, active, recent, now, horizon,
+                    state = self.features(candidate, queue, active, recent, now, feature_horizon,
                                           index, drops, latency_ema, completed, errors)
                     if previous is not None:
                         old_state, old_action, old_now = previous

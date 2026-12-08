@@ -30,6 +30,10 @@ AB_PAUSE_S = 5
 def workload(plan, count, pattern):
     """A demonstration workload, explicitly separate from the frozen study."""
     test = next(c for c in plan['cases'] if c['split'] == 'test')
+    if pattern == 'trace20':
+        full = workload(plan, count, 'trace8')
+        return dict(full, pattern=pattern, horizon_s=20., feature_horizon_s=full['horizon_s'],
+                    requests=[r for r in full['requests'] if r['arrival_s'] < 20])
     if pattern == 'trace8':
         return dict(test, pattern=pattern, multiplier=8,
                     horizon_s=test['horizon_s']/8,
@@ -129,12 +133,13 @@ class Demo:
                 raise RuntimeError('A backend request failed. Demo stopped; inspect the saved status before retrying.')
         case = workload(self.plan,config['requests'],config['pattern'])
         metadata = dict(ab_id=config.get('ab_id'), policy=config['policy'], seed=config['seed'], pattern=config['pattern'],
-                        requests=config['requests'], horizon_s=case['horizon_s'], slo_s=5.,
+                        requests=config['requests'], horizon_s=case['horizon_s'],
+                        feature_horizon_s=case.get('feature_horizon_s',case['horizon_s']), slo_s=5.,
                         max_inflight=32, max_run_seconds=self.max_seconds,
                         model=MODEL, plan_sha256=self.plan_hash, checkpoints=hashes,
                         backend=dict(self.backend),
                         learning_updates=0, synthetic_token_prompts=True,
-                        comparison_scope=('Previously inspected peak-heavy test trace at 8x; fresh GPU inference' if config['pattern']=='trace8' else 'Interactive pulse demonstration'))
+                        comparison_scope=('First 20 seconds of the original 8x trace; original episode clock normalization; not a full benchmark' if config['pattern']=='trace20' else 'Previously inspected peak-heavy test trace at 8x; fresh GPU inference' if config['pattern']=='trace8' else 'Interactive pulse demonstration'))
         (run_dir/'config.json').write_text(json.dumps(metadata,indent=2)+'\n',encoding='utf8')
         actor = Actor(config['policy'], models[0], selector=models[1])
         env = RealAdmission(self.session, self.url, MODEL, max_inflight=32,
@@ -281,9 +286,9 @@ def create_app(base_url='http://127.0.0.1:8000', artifacts=None, output=None, ma
             raise web.HTTPBadRequest(text='Expected an object')
         seed, count, pattern = config.get('seed',27), config.get('requests',1000), config.get('pattern','pulse')
         policy = config.get('policy','learned')
-        if pattern == 'trace8':
-            count = len(next(c for c in demo.plan['cases'] if c['split']=='test')['requests'])
-        if policy not in ('fcfs','learned','burst','ab') or type(seed) is not int or seed not in SEEDS or type(count) is not int or (pattern != 'trace8' and not 20 <= count <= 2000) or pattern not in ('pulse','steady','trace8'):
+        if pattern in ('trace8','trace20'):
+            count = len(workload(demo.plan,1000,pattern)['requests'])
+        if policy not in ('fcfs','learned','burst','ab') or type(seed) is not int or seed not in SEEDS or type(count) is not int or (pattern not in ('trace8','trace20') and not 20 <= count <= 2000) or pattern not in ('pulse','steady','trace8','trace20'):
             raise web.HTTPBadRequest(text='Choose a saved seed, 20–2000 requests, and pulse or steady traffic')
         async with demo.lock:
             if demo.task and not demo.task.done():
@@ -309,6 +314,7 @@ def create_app(base_url='http://127.0.0.1:8000', artifacts=None, output=None, ma
                 await demo.task
             except asyncio.CancelledError:
                 demo.publish(phase='cancelled', inflight=0, message='Run stopped before inference began.')
+        demo.publish(ab_active=False)
         return web.json_response(demo.state)
 
     async def events(request):

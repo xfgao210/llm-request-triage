@@ -8,7 +8,7 @@ if(embedded){
   document.body.classList.add('embedded');
   const resize=new ResizeObserver(()=>parent.postMessage({type:'triage:height',height:document.querySelector('main').getBoundingClientRect().height},location.origin));
   resize.observe(document.querySelector('main'));
-}else if(!localPage){location.replace('index.html?v=20261207-ab1#live');}
+}else if(!localPage){location.replace('index.html?v=20261207-quick1#live');}
 let apiBase=localPage&&!embedded?location.origin:'',accessKey='',streamController=null,connectionVersion=0;
 function api(path,options={}){
   if(!apiBase)throw Error('Connect a GPU backend first.');
@@ -42,13 +42,13 @@ function chart(){
 function render(){
   if(embedded)parent.postMessage({type:'triage:status',phase:run.phase,ready:Boolean(backend.ready)},location.origin);
   $('start').disabled=!backend.ready||!streamReady||active();
-  const trace=$('pattern').value==='trace8';
-  const traceOption=$('count').querySelector('[value="10435"]');traceOption.hidden=!trace;
-  if(trace){if($('count').value!=='10435')$('count').dataset.normal=$('count').value;$('count').value='10435';}
-  else if($('count').value==='10435')$('count').value=$('count').dataset.normal||'1000';
-  $('horizon-note').textContent=trace?'112.5 s arrival window':'30 s arrival window';
-  $('ab-status').textContent=run.ab_active?`A/B leg ${run.ab_stage}/2 · ${run.policy==='fcfs'?'FCFS baseline':'Learned switch'}${run.phase==='complete'?' · draining complete; next leg starts after a 5 s pause.':''}`:$('policy').value==='ab'?'A/B runs FCFS, then learned switch on identical traffic. About 4.5 minutes for the original trace.':'Single-policy run. Use A/B to compare a matched pair automatically.';
-  $('start').textContent=starting?'Connecting…':$('policy').value==='ab'?'Start live A/B ↗':`Launch ${fmt(trace?10435:$('count').value)} requests ↗`;
+  const short=$('pattern').value==='trace20',trace=short||$('pattern').value==='trace8',fixedCount=short?2057:10435;
+  for(const value of [10435,2057])$('count').querySelector(`[value="${value}"]`).hidden=!trace||value!==fixedCount;
+  if(trace){if(!['10435','2057'].includes($('count').value))$('count').dataset.normal=$('count').value;$('count').value=String(fixedCount);}
+  else if(['10435','2057'].includes($('count').value))$('count').value=$('count').dataset.normal||'1000';
+  $('horizon-note').textContent=short?'20 s arrival window':trace?'112.5 s arrival window':'30 s arrival window';
+  $('ab-status').textContent=run.ab_active?`A/B leg ${run.ab_stage}/2 · ${run.policy==='fcfs'?'FCFS baseline':'Learned switch'}${run.phase==='complete'?' · draining complete; next leg starts after a 5 s pause.':''}`:$('policy').value==='ab'?`A/B runs identical traffic twice. ${short?'Quick excerpt: about one minute, including queue drain.':'Full trace: about 4.5 minutes.'}`:'Single-policy run. Use A/B to compare a matched pair automatically.';
+  $('start').textContent=starting?'Connecting…':$('policy').value==='ab'?'Start live A/B ↗':`Launch ${fmt(trace?fixedCount:$('count').value)} requests ↗`;
   $('stop').disabled=!active()||starting;
   for(const id of ['seed','count','pattern','policy'])$(id).disabled=active();
   $('count').disabled=active()||trace;
@@ -91,7 +91,7 @@ function render(){
 }
 
 function renderComparison(){
- const matches=completedRuns.filter(r=>r.seed===Number($('seed').value)&&r.pattern===$('pattern').value&&(r.pattern==='trace8'||r.requests===Number($('count').value)));
+ const matches=completedRuns.filter(r=>r.seed===Number($('seed').value)&&r.pattern===$('pattern').value&&(['trace8','trace20'].includes(r.pattern)||r.requests===Number($('count').value)));
  const rows=run.ab_id?matches.filter(r=>r.ab_id===run.ab_id):matches;
  if(!rows.length){$('comparison').className='empty';$('comparison').textContent='No completed runs for these settings yet.';return;}
  $('comparison').className='comparison-results';
@@ -108,7 +108,7 @@ function accept(next){
   if(fresh&&run.ab_id&&next.ab_id===run.ab_id&&run.policy==='fcfs'&&next.policy==='learned')baseline=[...history];
   else if(fresh&&next.ab_id!==run.ab_id)baseline=[];
   if((!next.id&&runId)||fresh){runId=next.id;history=[];transitions=[];}
-  if(fresh){$('seed').value=String(next.seed);$('pattern').value=next.pattern;$('policy').value=next.ab_id?'ab':next.policy||'learned';if(next.pattern!=='trace8')$('count').value=String(next.requests);}
+  if(fresh){$('seed').value=String(next.seed);$('pattern').value=next.pattern;$('policy').value=next.ab_id?'ab':next.policy||'learned';if(!['trace8','trace20'].includes(next.pattern))$('count').value=String(next.requests);}
   if(next.id&&next.phase==='running'){
     if((next.switches||0)>previousSwitches)transitions.push({time:next.mode_since_s,to:next.mode,queue:next.queued});
     if(history.length&&next.elapsed_s===history.at(-1).elapsed_s)history[history.length-1]=next;

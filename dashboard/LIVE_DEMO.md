@@ -181,3 +181,17 @@ This overlay compares sequential runs, not simultaneous workloads. It does not
 replay inference. Each leg sends fresh HTTP requests to the real model server.
 The original trace takes roughly 4.5 minutes for both legs. Completed results
 are restored from local status files when the controller restarts.
+
+### Quick presentation preset
+
+**Quick demo · first 20 s of 8× trace** uses the first 2,057 arrivals from the
+original 8× workload without changing arrival times or token lengths. Each leg
+has a 20-second arrival window, followed by queue drain; the A/B pair targets
+roughly one minute in total. All selected requests finish or are accounted for;
+there is no forced cancellation at 20 seconds.
+
+The selector's episode-progress feature retains the original 112.5-second
+normalization, so shortening the observation window does not rescale its clock.
+The excerpt omits later arrivals and is an illustrative demo, not an equivalent
+replacement for the full benchmark. Choose the original trace to run all
+10,435 requests. Mode switches are still produced by the unchanged checkpoint.
