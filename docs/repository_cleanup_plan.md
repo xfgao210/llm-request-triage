@@ -3,7 +3,8 @@
 Reviewed and approved December 10, 2026. The seven reviewed merged remote
 branches were deleted with one atomic push and per-branch SHA leases. Local main
 was fast-forwarded. Two local caches were moved into a reversible archive.
-No feature branches were merged and no experiment evidence was removed.
+No feature branches were merged during the initial branch cleanup. The later
+backend integration and prototype removal are recorded below.
 
 ## Current state
 
@@ -13,7 +14,8 @@ No feature branches were merged and no experiment evidence was removed.
 - There were 13 remote branches before cleanup; 6 remain. The original working tree was clean.
 - At review time the dashboard branch was 28 commits ahead of and 6 commits behind remote main.
   Four of those commits belong to the backend study; 24 add the dashboard/demo.
-- PR #16 is still open. Do not delete its source branch or the descendant demo branch.
+- PR #16 was open at the initial review and was later merged on December 10.
+  The dashboard/demo follow-up is tracked in PR #18; check those PRs for current status.
 - Eight personal helper branches were already deleted on December 3. Their
   receipt and recovery bundle remain in `tmp/branch-cleanup-review/`.
 
@@ -109,10 +111,11 @@ already ignored. Do not mix it with deleting tracked experiment evidence.
 1. Completed: delete the seven approved merged remote branches after verifying
    unchanged heads, main ancestry, and the Git recovery bundle.
 2. Completed: fast-forward local main to `f2a4d30`; retain the current work branch.
-3. Reconcile PR #16 with current main, including the newer ranker/prompt work;
-   validate it and merge through normal review.
-4. Prepare a separate dashboard/live-demo PR for the 24 subsequent commits.
-   Keep the standalone Pages repository operational during integration.
+3. Completed: merge PR #16 after reconciling the ranker and real-backend DQN
+   schema interfaces, preserving both dependency groups, and validating the
+   simulator/ranker/backend checkpoint paths.
+4. The dashboard, live demo, and cleanup follow-up are tracked in PR #18.
+   The standalone Pages repository remains operational during integration.
 5. Add documentation indexes for final versus historical experiments. Keep
    runtime paths stable in this first organization pass.
 6. After the relevant PRs merge, recheck ancestry and then review retirement of
@@ -156,3 +159,13 @@ identifiers, not active dependencies. Final study results, real-backend
 checkpoints, notebooks, and reproduction artifacts were retained. The old local
 folder, including ignored scratch data, was moved into an ignored recovery
 backup under `tmp/repository-cleanup-20261210/legacy-contribution-backup/`.
+
+## Integration review
+
+The backend merge reconciles `features` / `feature_names` and
+`state_dim` / `feature_count` so both the ranker and saved real-backend models
+remain supported. All 40 saved reproduction artifact hashes and all 12 final
+checkpoint inference checks passed. The complete dashboard/cleanup tree passed
+320 tests and 12 subtests locally, with 5 optional tests skipped. No paid GPU
+jobs were launched during this review. PR #16's Linux/Windows CI passed before
+merge; PR #18 records the dashboard follow-up checks.

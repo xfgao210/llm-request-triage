@@ -36,6 +36,7 @@ The [dashboard](../dashboard/README.md) provides saved-data replay and diagnosti
 the [live demo](../dashboard/LIVE_DEMO.md) sends new inference requests when a GPU
 backend is running. Short demo excerpts are separate from the full-study results.
 
-As checked on December 10, 2026, [PR #16](https://github.com/xfgao210/llm-request-triage/pull/16)
-remains open. Its backend branch and the descendant dashboard branch are retained
-until their work is integrated into main.
+The backend study was merged on December 10, 2026 through
+[PR #16](https://github.com/xfgao210/llm-request-triage/pull/16). The dashboard,
+live demo, and repository cleanup are tracked in
+[PR #18](https://github.com/xfgao210/llm-request-triage/pull/18).
