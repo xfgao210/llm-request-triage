@@ -1,0 +1,76 @@
+{
+  "date": "2026-12-07",
+  "checkpoint_seed": 27,
+  "traffic": "Original peak-heavy test trace at 8x",
+  "requests_per_run": 10435,
+  "horizon_s": 112.5,
+  "slo_s": 5,
+  "max_inflight": 32,
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "gpu": "NVIDIA Tesla V100-SXM2-16GB",
+  "backend": "vLLM 0.8.5 V0, FP16",
+  "policy_order": [
+    "fcfs",
+    "learned",
+    "learned",
+    "fcfs"
+  ],
+  "test_previously_inspected": true,
+  "learning_updates": 0,
+  "synthetic_token_prompts": true,
+  "scope": "Two counterbalanced sequential pairs on a single GPU; illustrative rehearsal, not a new held-out test.",
+  "runs": [
+    {
+      "id": "20261207T233545Z-27d120",
+      "policy": "fcfs",
+      "on_time": 1264,
+      "completed": 10435,
+      "dropped": 0,
+      "errors": 0,
+      "final_attainment": 0.12113080977479636,
+      "p95_latency_s": 18.831971583000268,
+      "elapsed_s": 132.10685224699955,
+      "switches": 0
+    },
+    {
+      "id": "20261207T233802Z-433968",
+      "policy": "learned",
+      "on_time": 1736,
+      "completed": 10212,
+      "dropped": 223,
+      "errors": 0,
+      "final_attainment": 0.1663632007666507,
+      "p95_latency_s": 17.72739206999995,
+      "elapsed_s": 130.66765169100017,
+      "switches": 14
+    },
+    {
+      "id": "20261207T234020Z-a6b251",
+      "policy": "learned",
+      "on_time": 2577,
+      "completed": 10157,
+      "dropped": 278,
+      "errors": 0,
+      "final_attainment": 0.24695735505510302,
+      "p95_latency_s": 17.67239004199928,
+      "elapsed_s": 131.1120239059992,
+      "switches": 20
+    },
+    {
+      "id": "20261207T234237Z-464c34",
+      "policy": "fcfs",
+      "on_time": 1244,
+      "completed": 10435,
+      "dropped": 0,
+      "errors": 0,
+      "final_attainment": 0.11921418303785337,
+      "p95_latency_s": 18.349255906000508,
+      "elapsed_s": 131.59065685600035,
+      "switches": 0
+    }
+  ],
+  "checkpoints": {
+    "dqn": "68f398531c7ebf33cc3de529c6544abd50761fc8a95016ead082a70e0d456117",
+    "selector": "8d56cb46e9f86bb478a2f8f7ff8435df5b9bdc0c960439ca72aa66b16d21ee5c"
+  }
+}

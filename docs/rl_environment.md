@@ -53,7 +53,7 @@ while not env.done:
 
 - **Agent Training (Hengyi):**
   - Standard Gymnasium / Stable-Baselines3 (`PPO`, `DQN`, `MaskablePPO`): use `env.reset()`, `env.step(action)`, and `env.action_masks()`. For unmasked algorithms (`PPO`, `DQN`), pass `invalid_action_mode="penalize"` or `"fallback"`.
-  - Custom DQN (`contributions/hengyi/dqn.py`): `env.features()` and `env.mask()` are available directly; set `observation_preset="compact_7"` for 7-feature compatibility or `"full"` for the 15-feature hardware-aware state vector.
+  - Shared DQN (`src/llm_triage/rl/dqn.py`): `env.features()` and `env.mask()` are available directly; set `observation_preset="compact_7"` for 7-feature compatibility or `"full"` for the 15-feature hardware-aware state vector.
   - Evaluation via shared runner: wrap any trained model or `(obs, mask) -> action` function with `RLPolicyCallback(model)` and pass it to `simulate()` or `evaluate_policy_matrix()`.
 - **Reward Shaping (Xiaofei):**
   - Pass a tuned `RewardConfig(...)` or a custom `RewardModel` implementing `reward(transition: Transition) -> float` into `TriageEnv(..., reward_config=..., reward_model=...)`.

@@ -5,7 +5,7 @@ iteration is either a batched **prefill** of newly admitted requests or one
 batched **decode** step that appends one token to every running request.
 
 Defaults are the measured RTX 5070 / Qwen2.5-0.5B calibration from
-``contributions/hengyi/profiles/rtx5070_qwen05b.json``.  At batch size 1 the
+``configs/profiles/rtx5070_qwen05b.json``.  At batch size 1 the
 model reduces exactly to that calibration's ``context_quadratic`` fit; the
 batch contention term is an *assumption* (the calibration was batch=1 only).
 """

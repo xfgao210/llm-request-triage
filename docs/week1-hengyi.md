@@ -19,8 +19,9 @@ simulator/metrics integration and updated contracts, see
 
 This completes Hengyi's Week 1 workload/FCFS scope. It does not mark the entire
 team's Week 1 simulator, metrics, and advanced-baseline work as complete.
-The original `contributions/hengyi/` implementation and retained GPU evidence
-are unchanged.
+The standalone prototype has since been removed from the current tree. This
+handoff records the original delivery; current code lives in the shared package,
+and the simulator calibration is retained in `configs/profiles/`.
 
 ## Run
 

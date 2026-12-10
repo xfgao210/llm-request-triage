@@ -1,0 +1,74 @@
+name: Deploy experiment observatory
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    env:
+      PAGES_ARTIFACT: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify saved evidence and scripts
+        run: |
+          node validate.mjs
+          node --check app.js
+          node --check server.mjs
+          node --check live.js
+      - name: Prepare public assets
+        run: |
+          mkdir _site
+          cp index.html styles.css app.js data.json live.html live.css live.js _site/
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        id: upload
+        with:
+          path: _site
+          name: ${{ env.PAGES_ARTIFACT }}
+      # Use the upload's exact ID; artifact list indexing can lag behind uploads.
+      - name: Deploy the uploaded artifact
+        id: deployment
+        uses: actions/github-script@v7
+        env:
+          PAGES_ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
+        with:
+          script: |
+            const repo = context.repo;
+            const artifactId = Number(process.env.PAGES_ARTIFACT_ID);
+            if (!Number.isSafeInteger(artifactId) || artifactId <= 0) throw Error('Missing uploaded artifact ID');
+            const deployment = await github.request('POST /repos/{owner}/{repo}/pages/deployments', {
+              ...repo, artifact_id: artifactId, pages_build_version: context.sha,
+              oidc_token: await core.getIDToken()
+            });
+            const id = deployment.data.id || context.sha;
+            core.setOutput('page_url', deployment.data.page_url || `https://${repo.owner}.github.io/${repo.repo}/`);
+            for (let attempt = 0; attempt < 60; attempt++) {
+              await new Promise(resolve => setTimeout(resolve, 5000));
+              const result = await github.request('GET /repos/{owner}/{repo}/pages/deployments/{deployment_id}', {...repo, deployment_id:id});
+              const status = result.data.status;
+              core.info(`Pages deployment: ${status}`);
+              if (status === 'succeed') return;
+              if (['deployment_failed','deployment_content_failed','deployment_cancelled','deployment_lost'].includes(status)) throw Error(`Pages deployment: ${status}`);
+            }
+            await github.request('POST /repos/{owner}/{repo}/pages/deployments/{deployment_id}/cancel', {...repo, deployment_id:id});
+            throw Error('Pages deployment timed out');

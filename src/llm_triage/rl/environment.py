@@ -644,7 +644,7 @@ class TriageEnv(_GymEnvBase):
         return compute_action_mask(self._current_snapshot, self.mask_config)
 
     def mask(self):
-        """Alias for :meth:`action_masks` (compatible with ``contributions/hengyi/rl_env.py``)."""
+        """Alias for :meth:`action_masks` for mask-aware agent integrations."""
         return self.action_masks()
 
     def events(self) -> Tuple[LifecycleEvent, ...]:
@@ -771,7 +771,7 @@ class RLPolicyCallback:
     ``TriagePolicy`` (``act(candidate, snapshot) -> Action``).
 
     This allows any trained agent (e.g., Stable-Baselines3 ``PPO`` / ``DQN`` /
-    ``MaskablePPO``, ``contributions/hengyi/dqn.py`` ``DQN``, or a Python
+    ``MaskablePPO``, the shared ``llm_triage.rl.dqn.DQN``, or a Python
     function ``(obs, mask) -> action``) to be evaluated directly with
     :func:`~llm_triage.simulation.simulate`,
     :class:`~llm_triage.simulation.SimulatorExecutor`,

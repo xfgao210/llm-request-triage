@@ -1,7 +1,8 @@
 # Hengyi's experiments
 
 I compared fixed rules, DQN and switching under matched simulation settings.
-The work is split into four dependent PRs, in this review order:
+The four simulation studies below were merged in November 2026. Their original
+PRs and evidence remain available for reference:
 
 | Part | Work | Results |
 |---|---|---|
@@ -23,3 +24,19 @@ The initial switch compares FCFS with DQN. The pressure comparisons use
 common length ordering, so their non-DQN mode is length-ordered admit-only.
 Reports retain the exact settings, data/checkpoint hashes and reproduction
 commands. These are simulator results, not measured deployment gains.
+
+## Real-backend study and demonstration
+
+The later V100 study trains admission DQN and a mode selector against real vLLM
+requests. See the [six-seed report](../results/real-training-six-seeds-20261130/README.md),
+[results notebook](../notebooks/dynamic_switching_results.ipynb), and
+[reproduction kit](../repro/real-backend-seed7/README.md).
+
+The [dashboard](../dashboard/README.md) provides saved-data replay and diagnostics;
+the [live demo](../dashboard/LIVE_DEMO.md) sends new inference requests when a GPU
+backend is running. Short demo excerpts are separate from the full-study results.
+
+The backend study was merged on December 10, 2026 through
+[PR #16](https://github.com/xfgao210/llm-request-triage/pull/16). The dashboard,
+live demo, and repository cleanup are tracked in
+[PR #18](https://github.com/xfgao210/llm-request-triage/pull/18).

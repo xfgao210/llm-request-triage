@@ -3,6 +3,9 @@
 COMS E6998-007 project. Shared BurstGPT ingestion, scheduling, iteration-level
 simulation, and lifecycle-based evaluation.
 
+Start with the [guide index](docs/README.md) or [results index](results/README.md)
+to find the final study, reproduction kit, live demo, and historical experiments.
+
 ## Real-backend results and reproduction
 
 See the [results notebook](notebooks/dynamic_switching_results.ipynb) for completed
@@ -17,6 +20,16 @@ selected checkpoints, artifact checksums, and an optional container recipe.
 Use `--six-seeds` for the final results; `--complete` retains the historical
 three-seed artifacts. Successful cloud runs used a VM environment; the container
 image has not been built or GPU-validated.
+
+## Interactive dashboard
+
+Open the [hosted experiment observatory](https://hennyi-yin.github.io/llm-triage-dashboard/)
+to explore all six seeds, attainment/latency trade-offs, recorded queue playback,
+and switching diagnostics. Playback uses saved evidence and starts no inference jobs.
+
+To run locally, use `node dashboard/server.mjs` and open http://127.0.0.1:4173.
+No dependencies or API keys are required. See the [dashboard guide](dashboard/README.md)
+for provenance, validation, and deployment details.
 
 ## Run
 
@@ -160,4 +173,4 @@ untuned weights, and information boundary are documented in
 - Vikas Chelur: core simulator architecture, resource management, and Week 2 RL environment wrapper.
 - Xiaofei Gao: evaluation engine, advanced baseline schedulers, and visualization workflow.
 - Hengyi Yin: BurstGPT pipeline, FCFS, GPU calibration, and integration/reproduction.
-  See the [initial contribution report](contributions/hengyi/REPORT.md).
+  See the [experiment overview](docs/hengyi-work.md).

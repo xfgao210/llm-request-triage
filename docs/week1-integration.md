@@ -82,7 +82,8 @@ Regression tests cover direct simulator-to-metrics event consumption, true
 arrival timestamps during prefill and decode, deadlines expiring within an
 iteration, drain accounting, paired policies, stable FCFS ties, actual KV
 preemption, drop/defer failures, and an offline trace-to-all-baselines run.
-The original contribution tests and GPU evidence verifier remain separate.
+The legacy standalone prototype tests and evidence verifier have since been
+removed; shared simulator and calibration tests remain in the root test suite.
 
 The old `results/week1/` artifacts remain historical evidence for commit
 `e2cc138`; current integrated code has different hashes. Use the new integrated

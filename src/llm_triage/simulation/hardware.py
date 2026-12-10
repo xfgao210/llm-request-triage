@@ -95,7 +95,7 @@ class HardwareConfig:
 
 # Qwen2.5-0.5B: 24 layers, 2 KV heads (GQA), head_dim 64, FP16 → 12 KiB/token.
 # ~1 GB of FP16 weights; 1 GB reserved for activations / CUDA context.
-# Matches the GPU used for Hengyi's timing calibration (profiles/rtx5070_qwen05b.json).
+# Matches the GPU used for Hengyi's timing calibration (configs/profiles/rtx5070_qwen05b.json).
 RTX_5070_QWEN05B = HardwareConfig.from_model(
     gpu_name="RTX-5070-12GB/Qwen2.5-0.5B",
     gpu_memory_gb=12.0,
