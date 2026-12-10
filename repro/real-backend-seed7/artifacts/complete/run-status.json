@@ -1,0 +1,39 @@
+{
+  "state": "complete",
+  "completed": true,
+  "plan_sha256": "4e4a00b19e0b857ce93a81ef5b7dbe5c4b2cb0186aeb6f34f9ef5390419f4d3c",
+  "deadline": "2026-11-28T14:36:43.659847+00:00",
+  "seeds": [
+    17,
+    27
+  ],
+  "last_episode": "0141-transport_confirmation-s7-burst",
+  "episodes": 141,
+  "last_summary": {
+    "arrivals": 10435,
+    "completed": 10400,
+    "errors": 0,
+    "drops": 35,
+    "on_time": 97,
+    "attainment": 0.009295639674173455,
+    "goodput_rps": 0.8622222222222222,
+    "p95_latency_s": 17.817733720999968,
+    "p95_ttft_s": 17.612727043999257,
+    "reward": -11149.014999978881,
+    "elapsed_s": 130.36485257499953,
+    "stage": "transport_confirmation",
+    "policy": "burst",
+    "seed": 7,
+    "episode": 0,
+    "split": "test",
+    "window": "peak-heavy",
+    "multiplier": 8,
+    "mode_decisions": [
+      163693,
+      33945
+    ],
+    "learning_updates": 0,
+    "mean_loss": null
+  },
+  "updated_at": "2026-11-28T13:46:15.611120+00:00"
+}

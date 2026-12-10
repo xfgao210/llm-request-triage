@@ -1,0 +1,40 @@
+{
+  "state": "stopped",
+  "completed": false,
+  "plan_sha256": "a7633b1486bc713b3614ede56cd066ab581a1c4d2fc517b6ffef36d2a8843fe3",
+  "deadline": "2026-11-28T14:36:43.659847+00:00",
+  "seeds": [
+    17,
+    27
+  ],
+  "last_episode": "0062-train_dqn-s27-dqn",
+  "episodes": 62,
+  "last_summary": {
+    "arrivals": 214,
+    "completed": 203,
+    "errors": 1,
+    "drops": 10,
+    "on_time": 203,
+    "attainment": 0.9485981308411215,
+    "goodput_rps": 0.6766666666666666,
+    "p95_latency_s": 1.2404977199994391,
+    "p95_ttft_s": 1.0557706449999387,
+    "reward": 198.9950000000009,
+    "elapsed_s": 300.005843979,
+    "stage": "train_dqn",
+    "policy": "dqn",
+    "seed": 27,
+    "episode": 10,
+    "split": "train",
+    "window": 1514,
+    "multiplier": 1,
+    "mode_decisions": [
+      0,
+      0
+    ],
+    "learning_updates": 4003,
+    "mean_loss": 0.12562368359340634
+  },
+  "updated_at": "2026-11-28T09:15:24.009816+00:00",
+  "error": "RuntimeError: Backend errors: stop training instead of learning from infrastructure failure"
+}

@@ -238,7 +238,7 @@ def test_full_adaptation_notebook_on_small_trace(stress_data, tmp_path, monkeypa
     monkeypatch.chdir(root)
     monkeypatch.setenv("PYTHONPATH", str(root / "src"))
     monkeypatch.setattr(plt, "show", lambda: plt.close("all"))
-    notebook = json.loads((root / "notebooks/colab_burstgpt3_online_adaptation.ipynb").read_text())
+    notebook = json.loads((root / "notebooks/colab_burstgpt3_online_adaptation.ipynb").read_text(encoding="utf-8"))
     namespace = dict(__name__="__main__", fixture_ranges=ranges)
     if reuse:
         import shutil
@@ -505,7 +505,7 @@ def test_continuous_notebook_runs_to_export_on_small_trace(stress_data, tmp_path
     root = Path(__file__).resolve().parents[2]
     monkeypatch.chdir(root)
     monkeypatch.setattr(plt, "show", lambda: plt.close("all"))
-    notebook = json.loads((root / "notebooks/colab_burstgpt3_continuous_first_test.ipynb").read_text())
+    notebook = json.loads((root / "notebooks/colab_burstgpt3_continuous_first_test.ipynb").read_text(encoding="utf-8"))
     namespace = dict(__name__="__main__")
     for cell in notebook["cells"]:
         if cell["cell_type"] != "code":

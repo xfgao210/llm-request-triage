@@ -1,0 +1,98 @@
+{
+  "features": [
+    "candidate_slack_ratio",
+    "candidate_wait_ratio",
+    "input_tokens_log",
+    "queue_length_log",
+    "queue_min_slack_ratio",
+    "queue_mean_slack_ratio",
+    "client_inflight_fraction",
+    "recent_rps_scaled",
+    "reference_rps_scaled",
+    "burst_ratio_scaled",
+    "candidate_defers_fraction",
+    "remaining_drop_allowance",
+    "observed_completion_latency_ratio",
+    "observed_error_fraction",
+    "episode_progress"
+  ],
+  "actions": [
+    "admit",
+    "defer",
+    "drop"
+  ],
+  "environment": "real_vllm_admission_v1",
+  "plan_sha256": "e1561e3f8c5062db45356f2eacb9054634247b58e84a444e64e62b968f2095a2",
+  "learning_backend": "numpy_cpu",
+  "qwen_weights_frozen": true,
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "model_revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+  "plan": {
+    "schema_version": 1,
+    "source_sha256": "2299986a07388aa303ec2c41d1131e756db650a39ed6ef9dfe7cc3d7f9a43b8f",
+    "processed_sha256": "e2f16bde14cf271705d989b6bf0774defffb4f3a3b1cdd4132487be4028e9b7f",
+    "manifest_sha256": "796bd434a2910bfd994aec30502f9b9e2c9f0c4f216974f4d9bef2cafb11f494",
+    "test_previously_used": true,
+    "seeds": [
+      57
+    ],
+    "train_multipliers": [
+      1,
+      4,
+      8
+    ],
+    "evaluation_multipliers": [
+      1,
+      8
+    ],
+    "slo_s": 5.0,
+    "max_inflight": 32,
+    "max_model_len": 24576,
+    "dqn_episodes": 18,
+    "selector_episodes": 12,
+    "continuation": {
+      "client_keepalive_timeout_s": 1.0,
+      "exploratory_extension": true,
+      "seeds_fixed_before_results": [
+        57
+      ],
+      "parent_report": "results/real-training-three-seeds-20261128/README.md",
+      "selection_rule": "Report every seed and policy; highlight positive paired 8x attainment differences versus FCFS only as exploratory cases, with P95 latency and drops alongside",
+      "no_hyperparameter_tuning": true,
+      "same_previously_inspected_cohort": true,
+      "requested_after_campaign_started": true,
+      "related_extension_seeds": [
+        37,
+        47
+      ]
+    }
+  },
+  "synthetic_token_prompts": true,
+  "requested_lengths_from_trace": true,
+  "drop_cap": "floor(arrivals_so_far/20)",
+  "rewards": {
+    "on_time": 1.0,
+    "late_or_error": -1.0,
+    "drop": -0.2,
+    "defer_per_second": -0.02
+  },
+  "min_mode_dwell_s": 2.0,
+  "test_previously_used": true,
+  "client_keepalive_timeout_s": 1.0,
+  "continuation": {
+    "client_keepalive_timeout_s": 1.0,
+    "exploratory_extension": true,
+    "seeds_fixed_before_results": [
+      57
+    ],
+    "parent_report": "results/real-training-three-seeds-20261128/README.md",
+    "selection_rule": "Report every seed and policy; highlight positive paired 8x attainment differences versus FCFS only as exploratory cases, with P95 latency and drops alongside",
+    "no_hyperparameter_tuning": true,
+    "same_previously_inspected_cohort": true,
+    "requested_after_campaign_started": true,
+    "related_extension_seeds": [
+      37,
+      47
+    ]
+  }
+}

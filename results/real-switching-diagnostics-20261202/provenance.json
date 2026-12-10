@@ -1,0 +1,111 @@
+{
+  "window_s": 2.0,
+  "multiplier": 8,
+  "seeds": [
+    7,
+    17,
+    27,
+    37,
+    47,
+    57
+  ],
+  "sources": [
+    {
+      "path": "results/real-training-seeds17-27-recovery-20261128/results/0126-frozen_test-s17-fcfs.json",
+      "sha256": "e46659bfda42886d097b4477eb0a01f89d490170bf9d4241e867435607ff1abe"
+    },
+    {
+      "path": "results/real-training-seeds17-27-recovery-20261128/results/0127-frozen_test-s17-burst.json",
+      "sha256": "3b0a91c8977b94216cb7b513ec08fa40ff004160b9bc7457667d097ebaef5545"
+    },
+    {
+      "path": "results/real-training-seeds17-27-recovery-20261128/results/0128-frozen_test-s17-dqn.json",
+      "sha256": "1eb7775ba985263d5561ee2a212c4d58f11eb1e9edfd19f44174a2b413e4c229"
+    },
+    {
+      "path": "results/real-training-seeds17-27-recovery-20261128/results/0129-frozen_test-s17-learned.json",
+      "sha256": "d67713783857daa37c0039e8748e67892ccb5e49c3872e95f1a1a8f462e3cd0a"
+    },
+    {
+      "path": "results/real-training-seeds17-27-recovery-20261128/results/0134-frozen_test-s27-fcfs.json",
+      "sha256": "e26cdf2d3c2495c85a8e76b2aabd32233fc8a5994df06f86a01e7999ca4296ff"
+    },
+    {
+      "path": "results/real-training-seeds17-27-recovery-20261128/results/0135-frozen_test-s27-dqn.json",
+      "sha256": "88d0e1652fc90098789586498b384ecbb0006011f47cecaa911f269963dfc333"
+    },
+    {
+      "path": "results/real-training-seeds17-27-recovery-20261128/results/0136-frozen_test-s27-burst.json",
+      "sha256": "b984029a645ca658a7d0b3ad76e7b4f41dcc77b81b27325189313f9f359b509a"
+    },
+    {
+      "path": "results/real-training-seeds17-27-recovery-20261128/results/0137-frozen_test-s27-learned.json",
+      "sha256": "846098526fb57fbc140ead5d8eaa982b9b3b49e174a3768cbe96748b5aeb3349"
+    },
+    {
+      "path": "results/real-training-seeds17-27-recovery-20261128/results/0138-transport_confirmation-s7-learned.json",
+      "sha256": "224c1c1b8c54777bfb541fb7272dec315191a5fba0c149b0e6ba1e4033afa6ea"
+    },
+    {
+      "path": "results/real-training-seeds17-27-recovery-20261128/results/0139-transport_confirmation-s7-dqn.json",
+      "sha256": "2748f3eb5b285a971eb0134bed8dab87ad456031afe8840339787c4e6db647e2"
+    },
+    {
+      "path": "results/real-training-seeds17-27-recovery-20261128/results/0140-transport_confirmation-s7-fcfs.json",
+      "sha256": "994954e5aff1937f930b38f49abb523daeb11c57e428f5bdc9416a5fe608d071"
+    },
+    {
+      "path": "results/real-training-seeds17-27-recovery-20261128/results/0141-transport_confirmation-s7-burst.json",
+      "sha256": "eebcce0723634e7078ebe03ce76541766ba38fad7b831dd8f0cfe588cb604894"
+    },
+    {
+      "path": "results/real-training-seeds37-47-20261130/results/0126-frozen_test-s37-dqn.json",
+      "sha256": "6a635acaba6f534e6d6d6b9c206594baf78c2bc4dda63959f62618b2bd3c2053"
+    },
+    {
+      "path": "results/real-training-seeds37-47-20261130/results/0127-frozen_test-s37-learned.json",
+      "sha256": "9535610e1a849899b460ef0412126a59b327e4433c9eded809bda71faab084f0"
+    },
+    {
+      "path": "results/real-training-seeds37-47-20261130/results/0128-frozen_test-s37-burst.json",
+      "sha256": "f0bd1ef17dfc714390308f3de01748d881f3901a4518d9179efd0d2348e167bb"
+    },
+    {
+      "path": "results/real-training-seeds37-47-20261130/results/0129-frozen_test-s37-fcfs.json",
+      "sha256": "890f46615002169300b45e8ce3b35b670c083c437056858c8e22ae5c9736b009"
+    },
+    {
+      "path": "results/real-training-seeds37-47-20261130/results/0134-frozen_test-s47-learned.json",
+      "sha256": "a48ee5ef8e85b89c553916a782007f4160f7a3091469fdf3233e5e893878d7ca"
+    },
+    {
+      "path": "results/real-training-seeds37-47-20261130/results/0135-frozen_test-s47-dqn.json",
+      "sha256": "bdc0eaa1179f40e231187e04147cc676f63093128e7402252e557ba15b351d38"
+    },
+    {
+      "path": "results/real-training-seeds37-47-20261130/results/0136-frozen_test-s47-fcfs.json",
+      "sha256": "6be0e2dc4e9cb4ec3a5638dfb5b8a087684bef372e6131fc805d5eaf6a6063e3"
+    },
+    {
+      "path": "results/real-training-seeds37-47-20261130/results/0137-frozen_test-s47-burst.json",
+      "sha256": "bfb6f4099bc86f50038eba8f72d5e3798ec3c9e371b480a30b8ec32f17e6472b"
+    },
+    {
+      "path": "results/real-training-seed57-20261130/results/0066-frozen_test-s57-burst.json",
+      "sha256": "7ff4743a85753a86bb58d0a862f55e857c9ab315903731aac1ac0adafdb2e3dd"
+    },
+    {
+      "path": "results/real-training-seed57-20261130/results/0067-frozen_test-s57-learned.json",
+      "sha256": "9939f6a2da4e22182fef666fc60b1dfac2387c824370ba25a2972a0f658a9853"
+    },
+    {
+      "path": "results/real-training-seed57-20261130/results/0068-frozen_test-s57-dqn.json",
+      "sha256": "19f09ecaf12d801e5bb2c4b47920399de93d49dde82c7866cea6b863d72f9aac"
+    },
+    {
+      "path": "results/real-training-seed57-20261130/results/0069-frozen_test-s57-fcfs.json",
+      "sha256": "4b05b055e8c7e045e07e2e643d895c6cd4a9d59f0868d340e5341bf952fdc12a"
+    }
+  ],
+  "caveat": "Decision-sampled client queue; overlapping descriptive windows; no causal switch effect. DEFER includes capacity backoff. Server queue and action feasibility masks were not logged."
+}

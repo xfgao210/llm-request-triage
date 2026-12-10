@@ -3,6 +3,21 @@
 COMS E6998-007 project. Shared BurstGPT ingestion, scheduling, iteration-level
 simulation, and lifecycle-based evaluation.
 
+## Real-backend results and reproduction
+
+See the [results notebook](notebooks/dynamic_switching_results.ipynb) for completed
+simulation and V100 experiments, queue diagnostics, limitations, and reproduction
+code. The [final six-seed report](results/real-training-six-seeds-20261130/README.md)
+finds 17.44% mean 8x SLO attainment for learned switching versus 16.00% for FCFS,
+with worse mean P95 latency and inconsistent gains. Burst switching averages
+6.49%. Dynamic switching has not shown a stable advantage.
+
+The [reproduction kit](repro/real-backend-seed7/README.md) includes saved plans,
+selected checkpoints, artifact checksums, and an optional container recipe.
+Use `--six-seeds` for the final results; `--complete` retains the historical
+three-seed artifacts. Successful cloud runs used a VM environment; the container
+image has not been built or GPU-validated.
+
 ## Run
 
 Python 3.11+. Baseline runs use the standard library. Run from the repository root:
