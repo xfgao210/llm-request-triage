@@ -1,4 +1,4 @@
-"""Tests for triage.profile: timing model and calibration loading."""
+"""Tests for the shared simulator timing model and calibration loading."""
 
 import json
 from pathlib import Path
@@ -7,13 +7,13 @@ import pytest
 
 from llm_triage.simulation import FCFSCallback, HardwareConfig, Request, ServiceProfile, simulate
 
-HENGYI_PROFILE = (
-    Path(__file__).resolve().parents[1] / "contributions/hengyi/profiles/rtx5070_qwen05b.json"
+CALIBRATION_PROFILE = (
+    Path(__file__).resolve().parents[1] / "configs/profiles/rtx5070_qwen05b.json"
 )
 
 
-def hengyi_service_s(sp: dict, inp: int, out: int) -> float:
-    """Reference: Hengyi's batch=1 context_quadratic model (service_profile.py)."""
+def calibration_service_s(sp: dict, inp: int, out: int) -> float:
+    """Reference equation for the measured batch=1 context_quadratic calibration."""
     linear_p = inp / sp["prefill_rate"] if sp["prefill_rate"] else 0.0
     prefill = sp["prefill_overhead_s"] + linear_p + sp["prefill_quadratic_s"] * inp**2
     steps = max(0, out - sp["decode_token_offset"])
@@ -25,18 +25,16 @@ def hengyi_service_s(sp: dict, inp: int, out: int) -> float:
 
 
 class TestCalibration:
-    @pytest.mark.skipif(not HENGYI_PROFILE.exists(), reason="calibration file not present")
-    def test_loads_hengyi_profile(self):
-        p = ServiceProfile.from_json(HENGYI_PROFILE)
+    def test_loads_calibration_profile(self):
+        p = ServiceProfile.from_json(CALIBRATION_PROFILE)
         assert p.decode_rate == pytest.approx(35.849389110100596)
         assert p.prefill_rate is None
 
-    @pytest.mark.skipif(not HENGYI_PROFILE.exists(), reason="calibration file not present")
     @pytest.mark.parametrize("inp,out", [(32, 1), (128, 16), (1024, 64), (2048, 128)])
     def test_batch1_matches_calibration(self, inp, out):
-        sp = json.loads(HENGYI_PROFILE.read_text())["service_profile"]
-        p = ServiceProfile.from_json(HENGYI_PROFILE)
-        assert p.isolated_service_time(inp, out) == pytest.approx(hengyi_service_s(sp, inp, out))
+        sp = json.loads(CALIBRATION_PROFILE.read_text())["service_profile"]
+        p = ServiceProfile.from_json(CALIBRATION_PROFILE)
+        assert p.isolated_service_time(inp, out) == pytest.approx(calibration_service_s(sp, inp, out))
 
     @pytest.mark.parametrize("inp,out", [(64, 1), (256, 20)])
     def test_engine_single_request_matches_isolated_time(self, inp, out):

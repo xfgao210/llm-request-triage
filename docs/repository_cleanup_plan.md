@@ -67,7 +67,7 @@ Do not delete it until its deployment role is confirmed.
 | `results/live-demo-seed27-20261207/` | Keep live-demo measurements separate from full-study results. |
 | Other `results/` folders | Index as historical, diagnostic, simulation, or intermediate evidence. Do not delete failed-run evidence that explains recovery history. |
 | `repro/real-backend-seed7/` | Keep self-contained plans/checkpoints, artifact hashes, and supported historical artifact sets. |
-| `contributions/hengyi/` | Label as the historical contribution snapshot. Keep it linked from the project history. |
+| Standalone contribution prototype | Removed at the user's request after cleanup approval. The shared calibration moved to `configs/profiles/`; the Git history retains the prototype. |
 | `docs/`, root README | Add a short navigation index for final results, reproduction, demo, and historical work. Replace stale PR-review-order text only after checking current PR state. |
 
 The tracked files total only about 14 MB. The most visible duplication is
@@ -140,3 +140,19 @@ checkout first. Do not rewrite main or delete public deployment branches as part
 of routine cleanup.
 
 No runtime behavior changed, so training or GPU experiments were not rerun.
+
+## Follow-up: remove the standalone contribution
+
+The user subsequently requested removal of the complete legacy contribution
+folder and its active references. The 43 original tracked paths were removed;
+the calibration JSON used by shared simulator tests was relocated unchanged to
+`configs/profiles/`. Current documentation and agent integration examples now
+point to shared modules. Calibration tests require the relocated fixture instead
+of silently skipping when it is missing.
+
+Historical source-path strings and hashes in `results/week1/provenance.json`
+remain unchanged and are explained by the adjacent README. They are historical
+identifiers, not active dependencies. Final study results, real-backend
+checkpoints, notebooks, and reproduction artifacts were retained. The old local
+folder, including ignored scratch data, was moved into an ignored recovery
+backup under `tmp/repository-cleanup-20261210/legacy-contribution-backup/`.

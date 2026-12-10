@@ -173,4 +173,4 @@ untuned weights, and information boundary are documented in
 - Vikas Chelur: core simulator architecture, resource management, and Week 2 RL environment wrapper.
 - Xiaofei Gao: evaluation engine, advanced baseline schedulers, and visualization workflow.
 - Hengyi Yin: BurstGPT pipeline, FCFS, GPU calibration, and integration/reproduction.
-  See the [initial contribution report](contributions/hengyi/REPORT.md).
+  See the [experiment overview](docs/hengyi-work.md).
