@@ -33,6 +33,7 @@ Execution model (one GPU iteration at a time, vLLM-style):
 
 from __future__ import annotations
 
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field
 import time
 from typing import Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple, Union
@@ -149,6 +150,30 @@ class SimResult:
 # Steppable TriageKernel (TECH_DESIGN.md §6.4 / §7.4)
 # ---------------------------------------------------------------------------
 
+def compute_output_length_ranks(
+    requests: Sequence[Request],
+) -> Dict[Union[int, str], float]:
+    """Compute normalized mid-ranks in ``[0.0, 1.0]`` by ``output_tokens``.
+
+    ``0.0`` corresponds to the shortest output length in *requests* and ``1.0``
+    to the longest; ties receive their average rank, and a single-request cohort
+    maps to ``0.5``. Only ordinal ranking is returned (never raw token counts).
+    """
+    n = len(requests)
+    if n == 0:
+        return {}
+    if n == 1:
+        return {requests[0].request_id: 0.5}
+    sorted_lengths = sorted(r.output_tokens for r in requests)
+    ranks: Dict[Union[int, str], float] = {}
+    for r in requests:
+        lo = bisect_left(sorted_lengths, r.output_tokens)
+        hi = bisect_right(sorted_lengths, r.output_tokens)
+        mid_rank = lo + 0.5 * (hi - lo - 1)
+        ranks[r.request_id] = float(mid_rank / (n - 1))
+    return ranks
+
+
 class TriageKernel:
     """Authoritative, steppable request-state machine.
 
@@ -182,6 +207,9 @@ class TriageKernel:
         service_estimator: Optional[Callable[[ int, float], float]] = None,
         priority_fn: Optional[Callable[[RequestView], object]] = None,
         arrival_observer: Optional[Callable[[float], None]] = None,
+        rank_by_output_length: bool = False,
+        output_length_ranker: Optional[object] = None,
+        lazy_output_length_ranking: bool = False,
         record_iterations: bool = True,
         progress_callback: Optional[Callable[["TriageKernel"], None]] = None,
         skip_blocked_admits: bool = False,
@@ -206,6 +234,9 @@ class TriageKernel:
         self._service_estimator = service_estimator
         self._priority_fn = priority_fn
         self._arrival_observer = arrival_observer
+        self.output_length_ranker = output_length_ranker
+        self.rank_by_output_length = bool(rank_by_output_length or output_length_ranker is not None)
+        self.lazy_output_length_ranking = bool(lazy_output_length_ranking)
         self.record_iterations = bool(record_iterations)
         self._progress_callback = progress_callback
         self._skip_blocked_admits = skip_blocked_admits
@@ -213,6 +244,9 @@ class TriageKernel:
 
         # Initialized in reset()
         self.requests: List[Request] = []
+        self._requests_by_id: Dict[Union[int, str], Request] = {}
+        self._output_length_ranks: Dict[Union[int, str], float] = {}
+        self._lazy_ranker_scores: Dict[Union[int, str], float] = {}
         self.kv = KVCacheManager(self.hw)
         self.now: float = 0.0
         self._pending: List[Request] = []
@@ -250,6 +284,28 @@ class TriageKernel:
             raise ValueError("request_ids must be unique after string normalization")
 
         self.requests = copied
+        self._requests_by_id = {r.request_id: r for r in self.requests}
+        self._lazy_ranker_scores = {}
+        if self.lazy_output_length_ranking:
+            # Defer ranker computation until explicitly requested (e.g. on burst RL steps).
+            self._output_length_ranks = {}
+        elif self.output_length_ranker is not None:
+            if hasattr(self.output_length_ranker, "rank_requests") and callable(
+                getattr(self.output_length_ranker, "rank_requests")
+            ):
+                self._output_length_ranks = dict(
+                    self.output_length_ranker.rank_requests(self.requests)  # type: ignore[attr-defined]
+                )
+            elif callable(self.output_length_ranker):
+                self._output_length_ranks = dict(self.output_length_ranker(self.requests))
+            else:
+                raise TypeError(
+                    "output_length_ranker must implement rank_requests(requests) or be callable"
+                )
+        elif self.rank_by_output_length:
+            self._output_length_ranks = compute_output_length_ranks(self.requests)
+        else:
+            self._output_length_ranks = {}
         self.kv = KVCacheManager(self.hw)
         self.now = 0.0
         # Sort by arrival time, preserving input order for ties
@@ -302,15 +358,18 @@ class TriageKernel:
         shell = copy(self)
         shell._priority_fn = None
         shell._arrival_observer = None
+        shell.output_length_ranker = None
         # Diagnostic observers may own large replay data or non-copyable state.
         # Counterfactual branches must not copy or invoke the live replay logger.
         shell._progress_callback = None
         branch = deepcopy(shell)
         branch._priority_fn = priority_fn
         branch._arrival_observer = arrival_observer
+        branch.output_length_ranker = self.output_length_ranker
         if arrivals_before_s is not None:
             branch.requests = [r for r in branch.requests if r.arrival_time < arrivals_before_s]
             branch._pending = [r for r in branch._pending if r.arrival_time < arrivals_before_s]
+        branch._requests_by_id = {r.request_id: r for r in branch.requests}
         return branch
 
     def events(self) -> Tuple[LifecycleEvent, ...]:
@@ -531,6 +590,11 @@ class TriageKernel:
         return self.profile.estimate_service_time(input_tokens, self.estimated_output_tokens)
 
     def _view(self, req: Request) -> RequestView:
+        output_rank = (
+            self._output_length_ranks.get(req.request_id, 0.5)
+            if self.rank_by_output_length
+            else 0.5
+        )
         return RequestView(
             request_id=req.request_id,
             arrival_time=req.arrival_time,
@@ -544,13 +608,77 @@ class TriageKernel:
             preemption_count=req.preemption_count,
             estimated_output_tokens=self.estimated_output_tokens,
             estimated_service_s=self._estimate_service_s(req.input_tokens),
+            output_length_rank=output_rank,
         )
 
+    def resolve_output_length_ranks(
+        self, request_ids: Sequence[Union[int, str]]
+    ) -> Dict[Union[int, str], float]:
+        """Lazily compute and cache output-length ranks for *request_ids* only.
+
+        Called on demand by dynamic switchers when entering the RL branch so
+        requests handled on the FCFS path incur zero ranker invocations.
+        """
+        if not self.rank_by_output_length or not request_ids:
+            return {rid: self._output_length_ranks.get(rid, 0.5) for rid in request_ids}
+
+        unranked_ids = [
+            rid
+            for rid in dict.fromkeys(request_ids)
+            if rid not in self._output_length_ranks and rid in self._requests_by_id
+        ]
+        if unranked_ids:
+            unranked_reqs = [self._requests_by_id[rid] for rid in unranked_ids]
+            ranker = self.output_length_ranker
+            if ranker is not None:
+                if hasattr(ranker, "score_requests") and callable(
+                    getattr(ranker, "score_requests")
+                ):
+                    new_scores = dict(ranker.score_requests(unranked_reqs))  # type: ignore[attr-defined]
+                    self._lazy_ranker_scores.update(new_scores)
+                    n = len(self._lazy_ranker_scores)
+                    if n == 1:
+                        only_id = next(iter(self._lazy_ranker_scores))
+                        self._output_length_ranks[only_id] = 0.5
+                    else:
+                        oriented = {rid: -float(s) for rid, s in self._lazy_ranker_scores.items()}
+                        sorted_vals = sorted(oriented.values())
+                        for rid, val in oriented.items():
+                            lo = bisect_left(sorted_vals, val)
+                            hi = bisect_right(sorted_vals, val)
+                            mid_rank = lo + 0.5 * (hi - lo - 1)
+                            self._output_length_ranks[rid] = float(mid_rank / (n - 1))
+                elif hasattr(ranker, "rank_requests") and callable(
+                    getattr(ranker, "rank_requests")
+                ):
+                    self._output_length_ranks.update(
+                        dict(ranker.rank_requests(unranked_reqs))  # type: ignore[attr-defined]
+                    )
+                elif callable(ranker):
+                    self._output_length_ranks.update(dict(ranker(unranked_reqs)))
+                else:
+                    raise TypeError(
+                        "output_length_ranker must implement rank_requests(requests) or be callable"
+                    )
+            else:
+                self._output_length_ranks.update(compute_output_length_ranks(unranked_reqs))
+
+        return {rid: self._output_length_ranks.get(rid, 0.5) for rid in request_ids}
+
     def _pick_candidate(self, eligible: Sequence[Request]) -> Request:
-        if self._priority_fn is None:
-            return eligible[0]
-        prio = self._priority_fn
-        return min(eligible, key=lambda r: prio(self._view(r)))
+        if self._priority_fn is not None:
+            prio = self._priority_fn
+            return min(eligible, key=lambda r: prio(self._view(r)))
+        if self.rank_by_output_length and not self.lazy_output_length_ranking:
+            return min(
+                eligible,
+                key=lambda r: (
+                    self._output_length_ranks.get(r.request_id, 0.5),
+                    r.arrival_time,
+                    str(r.request_id),
+                ),
+            )
+        return eligible[0]
 
     def _record(self, start: float, kind: str, batch: int, tokens: int, qlen: int) -> None:
         if self.record_iterations:
@@ -819,6 +947,8 @@ class SimulatorExecutor:
         expire_overdue_in_queue: bool = False,
         estimated_output_tokens: Optional[float] = None,
         service_estimator: Optional[Callable[[int, float], float]] = None,
+        rank_by_output_length: bool = False,
+        output_length_ranker: Optional[object] = None,
     ) -> None:
         self.requests = tuple(Request.from_any(r) for r in requests)
         self.hardware = hardware or HardwareConfig()
@@ -828,6 +958,8 @@ class SimulatorExecutor:
         self.expire_overdue_in_queue = expire_overdue_in_queue
         self.estimated_output_tokens = estimated_output_tokens
         self.service_estimator = service_estimator
+        self.rank_by_output_length = bool(rank_by_output_length)
+        self.output_length_ranker = output_length_ranker
         self.results: Dict[str, SimResult] = {}
 
     def run(
@@ -835,6 +967,11 @@ class SimulatorExecutor:
         policy_name: str,
         scheduler: SchedulerCallback,
     ) -> Iterable[LifecycleEvent]:
+        ranker = getattr(scheduler, "output_length_ranker", self.output_length_ranker)
+        rank_flag = bool(
+            ranker is not None
+            or getattr(scheduler, "rank_by_output_length", self.rank_by_output_length)
+        )
         res = simulate(
             self.requests,
             scheduler,
@@ -845,6 +982,8 @@ class SimulatorExecutor:
             expire_overdue_in_queue=self.expire_overdue_in_queue,
             estimated_output_tokens=self.estimated_output_tokens,
             service_estimator=self.service_estimator,
+            rank_by_output_length=rank_flag,
+            output_length_ranker=ranker,
             record_iterations=False,
         )
         self.results[policy_name] = res
@@ -866,6 +1005,8 @@ def simulate(
     expire_overdue_in_queue: bool = False,
     estimated_output_tokens: Optional[float] = None,
     service_estimator: Optional[Callable[[int, float], float]] = None,
+    rank_by_output_length: bool = False,
+    output_length_ranker: Optional[object] = None,
     record_iterations: bool = True,
     progress_callback: Optional[Callable[[TriageKernel], None]] = None,
     skip_blocked_admits: bool = False,
@@ -918,6 +1059,17 @@ def simulate(
     reset_episode = getattr(callback, "reset_episode", None)
     if reset_episode is not None:
         reset_episode()
+    effective_ranker = (
+        output_length_ranker
+        if output_length_ranker is not None
+        else getattr(callback, "output_length_ranker", None)
+    )
+    effective_rank = bool(
+        effective_ranker is not None
+        or rank_by_output_length
+        or getattr(callback, "rank_by_output_length", False)
+    )
+    lazy_rank = bool(effective_rank and getattr(callback, "lazy_output_length_ranking", False))
     kernel = TriageKernel(
         hardware=hardware,
         profile=profile,
@@ -928,11 +1080,17 @@ def simulate(
         service_estimator=service_estimator,
         priority_fn=priority_fn,
         arrival_observer=getattr(callback, "observe_arrival", None),
+        rank_by_output_length=effective_rank,
+        output_length_ranker=effective_ranker,
+        lazy_output_length_ranking=lazy_rank,
         record_iterations=record_iterations,
         progress_callback=progress_callback,
         skip_blocked_admits=skip_blocked_admits,
         drop_blocked_candidate=drop_blocked_candidate,
     )
+    bind_rank_resolver = getattr(callback, "bind_rank_resolver", None)
+    if bind_rank_resolver is not None:
+        bind_rank_resolver(kernel.resolve_output_length_ranks if lazy_rank else None)
     kernel.reset(workload)
     while not kernel.is_terminal():
         snap = kernel.snapshot()

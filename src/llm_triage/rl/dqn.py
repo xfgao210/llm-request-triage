@@ -5,15 +5,18 @@ import json
 import numpy as np
 
 from .environment import ACTIONS
-from .observation import FULL_FEATURE_NAMES as FEATURES
+from .observation import FULL_FEATURE_NAMES as FEATURES, RANKED_FEATURE_NAMES
+
+
+VALID_FEATURE_SCHEMAS = (
+    tuple(FEATURES),
+    tuple(RANKED_FEATURE_NAMES),
+)
 
 
 class DQN:
     def __init__(self, seed=0, hidden=32, learning_rate=0.001, gamma=0.99, device="cpu",
-                 discount_mode="decision", discount_time_unit_s=1.0, feature_names=None):
-        self.feature_names = tuple(FEATURES if feature_names is None else feature_names)
-        if not self.feature_names or len(set(self.feature_names)) != len(self.feature_names):
-            raise ValueError("Feature names must be nonempty and unique")
+                 discount_mode="decision", discount_time_unit_s=1.0, features=FEATURES, feature_names=None):
         if isinstance(hidden, bool) or not isinstance(hidden, int) or hidden < 1:
             raise ValueError("hidden must be a positive integer")
         if not np.isfinite(learning_rate) or learning_rate <= 0:
@@ -24,13 +27,21 @@ class DQN:
             raise ValueError("discount_mode must be decision or elapsed_time")
         if isinstance(discount_time_unit_s, bool) or not np.isfinite(discount_time_unit_s) or discount_time_unit_s <= 0:
             raise ValueError("discount_time_unit_s must be positive and finite")
+        if feature_names is not None:
+            if tuple(features) != tuple(FEATURES) and tuple(features) != tuple(feature_names):
+                raise ValueError("features and feature_names must agree")
+            features = feature_names
+        self.features = self.feature_names = tuple(features)
+        if not self.features or len(set(self.features)) != len(self.features):
+            raise ValueError("Feature names must be nonempty and unique")
+        n_features = len(self.features)
         self.rng = np.random.default_rng(seed)
         self.learning_rate = learning_rate
         self.gamma = gamma
         self.discount_mode = discount_mode
         self.discount_time_unit_s = discount_time_unit_s
         self.params = {
-            "w1": self.rng.normal(0, np.sqrt(2 / len(self.feature_names)), (len(self.feature_names), hidden)),
+            "w1": self.rng.normal(0, np.sqrt(2 / n_features), (n_features, hidden)),
             "b1": np.zeros(hidden),
             "w2": self.rng.normal(0, np.sqrt(1 / hidden), (hidden, len(ACTIONS))),
             "b2": np.zeros(len(ACTIONS)),
@@ -140,7 +151,7 @@ class DQN:
         return float(loss)
 
     def save(self, path, metadata):
-        if metadata.get("features") != list(self.feature_names):
+        if metadata.get("features") != list(self.features):
             raise ValueError("Checkpoint features must match this model")
         saved = dict(metadata, learner_config=dict(
             learning_rate=self.learning_rate, gamma=self.gamma,
@@ -152,12 +163,20 @@ class DQN:
     def load(cls, path, *, device="cpu", feature_names=None):
         with np.load(path, allow_pickle=False) as data:
             metadata = json.loads(data["metadata"].item())
-            expected_features = list(FEATURES if feature_names is None else feature_names)
-            if metadata["features"] != expected_features or metadata["actions"] != [a.value for a in ACTIONS]:
+            saved_features = tuple(metadata.get("features", ()))
+            if (
+                (saved_features not in VALID_FEATURE_SCHEMAS if feature_names is None
+                 else saved_features != tuple(feature_names))
+                or metadata["actions"] != [a.value for a in ACTIONS]
+            ):
                 raise ValueError("Checkpoint observation or action schema does not match")
             agent = metadata.get("learner_config", metadata.get("config", {}).get("agent", {}))
-            model = cls(hidden=data["b1"].size, device=device, feature_names=expected_features,
-                        **{k: agent[k] for k in ("learning_rate", "gamma", "discount_mode", "discount_time_unit_s") if k in agent})
+            model = cls(
+                hidden=data["b1"].size,
+                device=device,
+                features=saved_features,
+                **{k: agent[k] for k in ("learning_rate", "gamma", "discount_mode", "discount_time_unit_s") if k in agent},
+            )
             for key, expected in model.params.items():
                 value = data[key]
                 if value.shape != expected.shape or not np.isfinite(value).all():
@@ -168,12 +187,16 @@ class DQN:
 
 
 class ReplayBuffer:
-    def __init__(self, capacity, seed, *, include_elapsed_time=False, feature_count=None):
+    def __init__(self, capacity, seed, state_dim=len(FEATURES), *, include_elapsed_time=False, feature_count=None):
+        if feature_count is not None:
+            if state_dim != len(FEATURES) and state_dim != feature_count:
+                raise ValueError("state_dim and feature_count must agree")
+            state_dim = feature_count
         self.capacity = capacity
         self.cursor = self.size = 0
         self.rng = np.random.default_rng(seed)
         self.include_elapsed_time = include_elapsed_time
-        self.states = np.zeros((capacity, len(FEATURES) if feature_count is None else feature_count), dtype=np.float32)
+        self.states = np.zeros((capacity, state_dim), dtype=np.float32)
         self.next_states = np.zeros_like(self.states)
         self.actions = np.zeros(capacity, dtype=np.int64)
         self.rewards = np.zeros(capacity)

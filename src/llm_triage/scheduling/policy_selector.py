@@ -80,7 +80,8 @@ class LearnedSwitchScheduler(BurstSwitchScheduler):
         super().__init__(custom, config)
 
     def decide(self, state):
-        probability = custom_probability(self.tree, selector_features(self, state))
+        fcfs_state = replace(state, candidate=state.queue_requests[0]) if state.queue_requests else state
+        probability = custom_probability(self.tree, selector_features(self, fcfs_state))
         if state.now_s - self.last_switch_s >= self.config.min_dwell_s:
             mode = self.mode
             if self.mode == "fcfs" and probability >= self.enter_probability:
@@ -92,9 +93,4 @@ class LearnedSwitchScheduler(BurstSwitchScheduler):
                                           custom_probability=probability))
                 self.mode = mode
                 self.last_switch_s = state.now_s
-        self.decisions[self.mode] += 1
-        policy = self.custom if self.mode == "custom" else self.fcfs
-        priority = getattr(policy, "priority", None)
-        candidate = min(state.queue_requests, key=priority) if priority else state.queue_requests[0]
-        decision = policy.decide(replace(state, candidate=candidate))
-        return decision if hasattr(decision, "request_id") else Decision(candidate.request_id, decision)
+        return self._dispatch_active_policy(state)
