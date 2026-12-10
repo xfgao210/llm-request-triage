@@ -16,7 +16,7 @@ server. The original project account has no Pages administration access, so the
 public demo is hosted under the contributor account.
 
 `pages.yml` is the standalone repository's deployment workflow template. It checks
-the dataset, copies only the four public assets into the Pages artifact, and
+the dataset, copies only the seven public assets into the Pages artifact, and
 publishes on main pushes. The standalone source manifest records asset hashes.
 
 ## Run locally

@@ -3,6 +3,9 @@
 COMS E6998-007 project. Shared BurstGPT ingestion, scheduling, iteration-level
 simulation, and lifecycle-based evaluation.
 
+Start with the [guide index](docs/README.md) or [results index](results/README.md)
+to find the final study, reproduction kit, live demo, and historical experiments.
+
 ## Real-backend results and reproduction
 
 See the [results notebook](notebooks/dynamic_switching_results.ipynb) for completed
