@@ -8,12 +8,29 @@ from pathlib import Path
 import random
 import time
 from statistics import fmean
+import sys
 
-import gymnasium
+ROOT = Path(__file__).resolve().parents[1]
+for _p in (str(ROOT / "src"), str(ROOT)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+try:
+    import gymnasium
+    GYMNASIUM_VERSION = gymnasium.__version__
+except ImportError:  # pragma: no cover
+    gymnasium = None
+    GYMNASIUM_VERSION = "unavailable"
 import numpy as np
 
 from llm_triage.evaluation import EvaluationConfig, evaluate_policy_matrix
-from llm_triage.rl import ACTIONS, FULL_FEATURE_NAMES, ActionMaskConfig, ObservationConfig
+from llm_triage.rl import (
+    ACTIONS,
+    FULL_FEATURE_NAMES,
+    RANKED_FEATURE_NAMES,
+    ActionMaskConfig,
+    ObservationConfig,
+)
 from llm_triage.rl import RewardConfig, RLPolicyCallback, TriageEnv
 from llm_triage.rl.dqn import DQN, ReplayBuffer
 from llm_triage.scheduling import baseline_schedulers
@@ -121,7 +138,26 @@ def configured_candidate_order(config):
     return resolve_candidate_order(config.get("rl_candidate_order"), config.get("candidate_selector"))
 
 
-def policy_options(replay, decisions, observation=None, candidate_order=None, *, candidate_selector=None):
+def policy_options(
+    replay, decisions, observation=None, candidate_order=None, *, candidate_selector=None, ranked=False
+):
+    if ranked:
+        return dict(
+            candidate_selector="output_length_rank",
+            rank_by_output_length=True,
+            observation_config=ObservationConfig(
+                preset="full_ranked",
+                horizon_s=replay.horizon_s,
+                max_defers=decisions["max_defers"],
+                include_output_length_rank=True,
+                **(observation or {}),
+            ),
+            # Reaching the kernel limit expires the request, so mask that final defer.
+            mask_config=ActionMaskConfig(
+                max_defers=decisions["max_defers"] - 1, defer_retry_s=decisions["defer_retry_s"],
+            ),
+            invalid_action_mode="raise",
+        )
     candidate_order = resolve_candidate_order(candidate_order, candidate_selector)
     return dict(
         candidate_selector=candidate_order,
@@ -137,6 +173,13 @@ def policy_options(replay, decisions, observation=None, candidate_order=None, *,
     )
 
 
+def _is_ranked_model(name, model):
+    features = getattr(model, "features", None)
+    if features is not None:
+        return tuple(features) == tuple(RANKED_FEATURE_NAMES)
+    return "ranked" in str(name)
+
+
 def evaluate(models, cases, hardware, profile, estimate, decisions, *, baselines=False,
              observation=None, multiplier_mode=False, candidate_order=None, candidate_selector=None,
              burst_switch_config=None):
@@ -145,14 +188,26 @@ def evaluate(models, cases, hardware, profile, estimate, decisions, *, baselines
     for window, rate, replay in cases:
         policies = baseline_schedulers() if baselines else {}
         policies.update({
-            name: RLPolicyCallback(model, **policy_options(replay, decisions, observation, candidate_order))
+            name: RLPolicyCallback(
+                model,
+                **policy_options(
+                    replay, decisions, observation, candidate_order,
+                    ranked=_is_ranked_model(name, model),
+                ),
+            )
             for name, model in models.items()
         })
         if burst_switch_config is not None:
             from llm_triage.scheduling import BurstSwitchScheduler
             policies.update({
                 f"switch_{name}": BurstSwitchScheduler(
-                    RLPolicyCallback(model, **policy_options(replay, decisions, observation, candidate_order)),
+                    RLPolicyCallback(
+                        model,
+                        **policy_options(
+                            replay, decisions, observation, candidate_order,
+                            ranked=_is_ranked_model(name, model),
+                        ),
+                    ),
                     burst_switch_config,
                 ) for name, model in models.items()
             })
@@ -183,27 +238,51 @@ def evaluate(models, cases, hardware, profile, estimate, decisions, *, baselines
     return rows
 
 
-def train_seed(seed, config, cohorts, hardware, profile, estimate, decisions, reward, output, metadata):
+def train_seed(
+    seed, config, cohorts, hardware, profile, estimate, decisions, reward, output, metadata,
+    *, ranked=False,
+):
+    features = RANKED_FEATURE_NAMES if ranked else FULL_FEATURE_NAMES
+    prefix = "dqn_ranked" if ranked else "dqn"
+    model_name = f"{prefix}_seed{seed}"
+    include_variant = bool(ranked or config.get("include_ranked", False))
     rng = random.Random(seed)
-    model = DQN(seed=seed, **config.get("agent", {}))
-    print(f"seed={seed} learner={model.learner_runtime}", flush=True)
+    model = DQN(seed=seed, features=features, **config.get("agent", {}))
+    print(f"variant={prefix} seed={seed} learner={model.learner_runtime}", flush=True)
     initial = model.copy_weights()
-    replay_buffer = ReplayBuffer(REPLAY_CAPACITY, seed + 1000,
-                                 include_elapsed_time=model.discount_mode == "elapsed_time")
+    replay_buffer = ReplayBuffer(
+        REPLAY_CAPACITY,
+        seed + 1000,
+        state_dim=len(features),
+        include_elapsed_time=model.discount_mode == "elapsed_time",
+    )
     history, selection, update_history = [], [], []
     total_steps = 0
     learner_seconds = 0.0
     best_score, best_weights, best_episode = -math.inf, None, None
 
     def validate(episode):
-        rows = evaluate({"dqn": model}, cohorts["validation"], hardware, profile, estimate, decisions,
-                        observation=config.get("observation"), multiplier_mode="arrival_multipliers" in config,
-                        candidate_order=configured_candidate_order(config))
+        rows = evaluate(
+            {prefix: model},
+            cohorts["validation"],
+            hardware,
+            profile,
+            estimate,
+            decisions,
+            observation=config.get("observation"),
+            multiplier_mode="arrival_multipliers" in config,
+            candidate_order=configured_candidate_order(config),
+        )
         score = fmean(row["slo_attainment"] for row in rows)
         weight_delta = max(float(np.max(np.abs(model.params[key] - value))) for key, value in initial.items())
-        selection.append(dict(seed=seed, episode=episode, updates=model.updates, max_weight_change=weight_delta,
-                              validation_attainment=score, validation_drop_rate=fmean(row["drop_rate"] for row in rows)))
-        print(f"seed={seed} episode={episode} updates={model.updates} validation={score:.4f}", flush=True)
+        sel_row = dict(
+            seed=seed, episode=episode, updates=model.updates, max_weight_change=weight_delta,
+            validation_attainment=score, validation_drop_rate=fmean(row["drop_rate"] for row in rows),
+        )
+        if include_variant:
+            sel_row = dict(variant=prefix, **sel_row)
+        selection.append(sel_row)
+        print(f"variant={prefix} seed={seed} episode={episode} updates={model.updates} validation={score:.4f}", flush=True)
         return score
 
     validate(0)
@@ -216,8 +295,11 @@ def train_seed(seed, config, cohorts, hardware, profile, estimate, decisions, re
         window, rate, replay = rng.choice(candidates)
         env = TriageEnv(
             replay, hardware, profile, estimated_output_tokens=estimate, reward_config=reward,
-            **decisions, **policy_options(replay, decisions, config.get("observation"),
-                                        configured_candidate_order(config)),
+            **decisions,
+            **policy_options(
+                replay, decisions, config.get("observation"),
+                configured_candidate_order(config), ranked=ranked,
+            ),
         )
         state, info = env.reset(seed=seed)
         if info["is_terminal"]:
@@ -244,32 +326,51 @@ def train_seed(seed, config, cohorts, hardware, profile, estimate, decisions, re
                 update_history.append(dict(seed=seed, episode=episode, update=model.updates,
                                            step=total_steps, sim_time_s=info["now_s"],
                                            epsilon=epsilon, loss=losses[-1]))
-        history.append(dict(seed=seed, episode=episode, window=window,
-                            **({"arrival_multiplier": rate} if "arrival_multipliers" in config else {"target_rps": rate}),
-                            steps=total_steps,
-                            updates=model.updates, learner_seconds=learner_seconds,
-                            reward=episode_reward, loss=fmean(losses) if losses else None,
-                            train_attainment=info["episode_metrics"]["slo_attainment"],
-                            train_drop_rate=info["episode_metrics"]["drop_rate"]))
+        hist_row = dict(
+            seed=seed, episode=episode, window=window,
+            **({"arrival_multiplier": rate} if "arrival_multipliers" in config else {"target_rps": rate}),
+            steps=total_steps,
+            updates=model.updates, learner_seconds=learner_seconds,
+            reward=episode_reward, loss=fmean(losses) if losses else None,
+            train_attainment=info["episode_metrics"]["slo_attainment"],
+            train_drop_rate=info["episode_metrics"]["drop_rate"],
+        )
+        if include_variant:
+            hist_row = dict(variant=prefix, **hist_row)
+        history.append(hist_row)
         if episode % config["validate_every"] == 0 or episode == config["episodes"]:
             score = validate(episode)
             if model.updates and selection[-1]["max_weight_change"] > 0 and score > best_score:
                 best_score, best_weights, best_episode = score, model.copy_weights(), episode
     if best_weights is None:
         raise RuntimeError("Training did not change the model weights")
-    write_csv(output / f"training_updates_seed{seed}.csv", update_history)
+    updates_filename = f"training_updates_ranked_seed{seed}.csv" if ranked else f"training_updates_seed{seed}.csv"
+    write_csv(output / updates_filename, update_history)
     model.params = best_weights
-    path = output / f"dqn_seed{seed}.npz"
-    model.save(path, dict(metadata, seed=seed, episode=best_episode, validation_attainment=best_score,
-                          learner_runtime=model.learner_runtime))
+    path = output / f"{model_name}.npz"
+    saved_meta = dict(
+        metadata,
+        features=list(features),
+        seed=seed,
+        episode=best_episode,
+        validation_attainment=best_score,
+        learner_runtime=model.learner_runtime,
+    )
+    if include_variant:
+        saved_meta["variant"] = prefix
+    model.save(path, saved_meta)
     restored, _ = DQN.load(path)
     if any(not np.array_equal(value, restored.params[key]) for key, value in best_weights.items()):
         raise RuntimeError("Checkpoint round trip changed the model weights")
-    return restored, history, selection, dict(seed=seed, episode=best_episode,
-                                             validation_attainment=best_score, sha256=sha256(path))
+    checkpoint_info = dict(
+        seed=seed, episode=best_episode, validation_attainment=best_score, sha256=sha256(path),
+    )
+    if include_variant:
+        checkpoint_info = dict(name=model_name, variant=prefix, **checkpoint_info)
+    return restored, history, selection, checkpoint_info
 
 
-def run(config, processed_dir, output, checkpoint=None):
+def run(config, processed_dir, output, checkpoint=None, *, include_ranked=False):
     for key in ("episodes", "validate_every"):
         if type(config[key]) is not int or config[key] < 1:
             raise ValueError(f"{key} must be a positive integer")
@@ -278,6 +379,7 @@ def run(config, processed_dir, output, checkpoint=None):
         raise ValueError("Use unique nonnegative integer seeds")
     arrival_settings(config)
     configured_candidate_order(config)
+    use_ranked = bool(include_ranked or config.get("include_ranked", False))
     cohorts, estimate, provenance = load_cohorts(processed_dir, config)
     hardware = HardwareConfig(**config["hardware"])
     profile = ServiceProfile()
@@ -292,21 +394,31 @@ def run(config, processed_dir, output, checkpoint=None):
     models, history, selection, checkpoints = {}, [], [], []
     if checkpoint is not None:
         model, saved = DQN.load(checkpoint)
-        if any(saved.get(key) != value for key, value in metadata.items()):
+        expected_meta = dict(metadata, features=list(model.features))
+        if any(saved.get(key) != value for key, value in expected_meta.items()):
             raise ValueError("Checkpoint does not match the configuration, profile, or prepared trace")
-        models[f"dqn_seed{saved['seed']}"] = model
-        checkpoints.append(dict(seed=saved["seed"], episode=saved["episode"],
-                                validation_attainment=saved["validation_attainment"], sha256=sha256(checkpoint)))
+        variant = saved.get("variant", "dqn_ranked" if tuple(model.features) == tuple(RANKED_FEATURE_NAMES) else "dqn")
+        name = f"{variant}_seed{saved['seed']}"
+        models[name] = model
+        ckpt_entry = dict(seed=saved["seed"], episode=saved["episode"],
+                          validation_attainment=saved["validation_attainment"], sha256=sha256(checkpoint))
+        if use_ranked or variant != "dqn":
+            ckpt_entry = dict(name=name, variant=variant, **ckpt_entry)
+        checkpoints.append(ckpt_entry)
     output.mkdir(parents=True, exist_ok=False)
     if checkpoint is None:
-        for seed in seeds:
-            model, episodes, scores, selected = train_seed(
-                seed, config, cohorts, hardware, profile, estimate, decisions, reward, output, metadata
-            )
-            models[f"dqn_seed{seed}"] = model
-            history.extend(episodes)
-            selection.extend(scores)
-            checkpoints.append(selected)
+        variants = (False, True) if use_ranked else (False,)
+        for ranked in variants:
+            prefix = "dqn_ranked" if ranked else "dqn"
+            for seed in seeds:
+                model, episodes, scores, selected = train_seed(
+                    seed, config, cohorts, hardware, profile, estimate, decisions, reward, output, metadata,
+                    ranked=ranked,
+                )
+                models[f"{prefix}_seed{seed}"] = model
+                history.extend(episodes)
+                selection.extend(scores)
+                checkpoints.append(selected)
         write_csv(output / "training.csv", history)
         write_csv(output / "checkpoints.csv", selection)
     rows = evaluate(models, cohorts["validation"], hardware, profile, estimate, decisions, baselines=True,
@@ -314,7 +426,7 @@ def run(config, processed_dir, output, checkpoint=None):
                     candidate_order=configured_candidate_order(config))
     write_csv(output / "validation.csv", rows)
     write_json(output / "run.json", dict(
-        **metadata, checkpoints=checkpoints, gymnasium=gymnasium.__version__, numpy=np.__version__,
+        **metadata, checkpoints=checkpoints, gymnasium=GYMNASIUM_VERSION, numpy=np.__version__,
         learner_runtime=saved.get("learner_runtime") if checkpoint is not None else probe.learner_runtime,
         batch_size=BATCH_SIZE, warmup=WARMUP, replay_capacity=REPLAY_CAPACITY, update_interval=UPDATE_INTERVAL,
         train_windows=len({window for window, _, _ in cohorts["train"]}),
@@ -330,9 +442,12 @@ def main():
     parser.add_argument("--processed-dir", type=Path, default=Path("data/processed"))
     parser.add_argument("--output", type=Path, default=Path("results/runs/week2-dqn"))
     parser.add_argument("--checkpoint", type=Path, help="Reload one checkpoint and evaluate only")
+    parser.add_argument("--include-ranked", action="store_true", help="Also train and evaluate output-length-ranked DQN")
     args = parser.parse_args()
     config = json.loads(args.config.read_text(encoding="utf-8"))
-    rows = run(config, args.processed_dir, args.output, args.checkpoint)
+    if args.include_ranked:
+        config["include_ranked"] = True
+    rows = run(config, args.processed_dir, args.output, args.checkpoint, include_ranked=args.include_ranked)
     for policy in dict.fromkeys(row["policy"] for row in rows):
         scores = [row["slo_attainment"] for row in rows if row["policy"] == policy]
         print(f"{policy}: {fmean(scores):.2%} validation attainment ({len(scores)} runs)")

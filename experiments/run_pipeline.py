@@ -12,7 +12,17 @@ import tempfile
 import traceback
 from statistics import fmean
 
-import gymnasium
+ROOT = Path(__file__).resolve().parents[1]
+for _p in (str(ROOT / "src"), str(ROOT)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+try:
+    import gymnasium
+    GYMNASIUM_VERSION = gymnasium.__version__
+except ImportError:  # pragma: no cover
+    gymnasium = None
+    GYMNASIUM_VERSION = "unavailable"
 import numpy as np
 
 from experiments.train_dqn import (
@@ -21,9 +31,6 @@ from experiments.train_dqn import (
 from llm_triage.rl.dqn import DQN
 from llm_triage.simulation import HardwareConfig, ServiceProfile
 from llm_triage.workload.burstgpt import prepare, sha256
-
-
-ROOT = Path(__file__).resolve().parents[1]
 
 
 @contextlib.contextmanager
@@ -77,14 +84,18 @@ def checkpoint_models(training_dir, config, provenance):
     models = {}
     for checkpoint in record["checkpoints"]:
         seed = checkpoint["seed"]
-        path = training_dir / f"dqn_seed{seed}.npz"
+        name = checkpoint.get("name", f"dqn_seed{seed}")
+        path = training_dir / f"{name}.npz"
         if sha256(path) != checkpoint["sha256"]:
             raise ValueError(f"Checkpoint checksum changed for seed {seed}")
         model, metadata = DQN.load(path)
         if metadata["config"] != config or metadata["trace_sha256"] != provenance["trace_sha256"]:
             raise ValueError(f"Checkpoint metadata changed for seed {seed}")
-        models[f"dqn_seed{seed}"] = model
-    if set(models) != {f"dqn_seed{seed}" for seed in config["seeds"]}:
+        models[name] = model
+    expected_names = {f"dqn_seed{seed}" for seed in config["seeds"]}
+    if config.get("include_ranked"):
+        expected_names |= {f"dqn_ranked_seed{seed}" for seed in config["seeds"]}
+    if set(models) != expected_names:
         raise ValueError("Saved checkpoints differ from the requested seed set")
     return models
 
@@ -99,7 +110,7 @@ def run(config, data_dir, output, *, source=None, resume=False):
 def run_locked(config, data_dir, output, *, source=None, resume=False):
     config_id = hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()
     fingerprint = training_fingerprint()
-    runtime = dict(python=platform.python_version(), numpy=np.__version__, gymnasium=gymnasium.__version__)
+    runtime = dict(python=platform.python_version(), numpy=np.__version__, gymnasium=GYMNASIUM_VERSION)
     if "device" in config.get("agent", {}):
         runtime["learner"] = DQN(**config["agent"]).learner_runtime
     state_path = output / "pipeline.json"
@@ -204,8 +215,11 @@ def main():
     parser.add_argument("--source", type=Path, help="Optional local copy of the pinned raw CSV")
     parser.add_argument("--output", type=Path, default=Path("results/runs/end-to-end"))
     parser.add_argument("--resume", action="store_true", help="Retry this run or recheck its saved checkpoints")
+    parser.add_argument("--include-ranked", action="store_true", help="Also train and evaluate the output-length-ranked RL policy")
     args = parser.parse_args()
     config = json.loads(args.config.read_text(encoding="utf-8"))
+    if args.include_ranked:
+        config["include_ranked"] = True
     try:
         print(f"Running {args.config}. Training logs will be saved under {args.output}.", flush=True)
         run(config, args.data_dir, args.output, source=args.source, resume=args.resume)

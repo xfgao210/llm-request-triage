@@ -1,0 +1,137 @@
+{
+  "description": "16 realistic LLM API prompts loosely modeled on the empirical BurstGPT ChatGPT API log distribution (input_tokens p10..p95 = 77..2631, output_tokens p10..p95 = 2..245, spanning all short/medium/long input x output quadrants).",
+  "burstgpt_reference_quantiles": {
+    "input_tokens_p10_p50_p90": [77, 213, 1969],
+    "output_tokens_p10_p50_p90": [2, 12, 187]
+  },
+  "prompts": [
+    {
+      "prompt_id": "bgpt-01",
+      "archetype": "short_in_short_out",
+      "category": "factual_lookup",
+      "approx_input_tokens": 18,
+      "expected_output_tokens": 4,
+      "prompt": "What HTTP status code indicates Too Many Requests? Reply with only the 3-digit number."
+    },
+    {
+      "prompt_id": "bgpt-02",
+      "archetype": "short_in_short_out",
+      "category": "translation",
+      "approx_input_tokens": 22,
+      "expected_output_tokens": 6,
+      "prompt": "Translate the English phrase 'rate limit exceeded' into Spanish. Output only the Spanish phrase."
+    },
+    {
+      "prompt_id": "bgpt-03",
+      "archetype": "med_in_short_out",
+      "category": "sentiment_classification",
+      "approx_input_tokens": 115,
+      "expected_output_tokens": 3,
+      "prompt": "You are a support triage classifier. Classify the customer message below into exactly one label from {POSITIVE, NEUTRAL, NEGATIVE}. Do not explain your reasoning.\n\nRubric:\n- POSITIVE: expresses satisfaction, praise, or resolved issue.\n- NEUTRAL: asks a factual question or states an observation without strong emotion.\n- NEGATIVE: reports frustration, broken functionality, billing error, or cancellation intent.\n\nMessage: \"We upgraded to the Pro plan three days ago, but our webhook endpoint is still receiving 403 errors every morning and nobody has replied to ticket #4419.\"\n\nLabel:"
+    },
+    {
+      "prompt_id": "bgpt-04",
+      "archetype": "med_in_short_out",
+      "category": "intent_routing",
+      "approx_input_tokens": 140,
+      "expected_output_tokens": 5,
+      "prompt": "Route the incoming API support query to exactly one department enum from [BILLING, AUTH_SSO, QUOTA_LIMITS, MODEL_QUALITY, SDK_BUG, SECURITY]. Output only the single enum token.\n\nGuidelines:\n- Use BILLING for invoices, seats, VAT, and refunds.\n- Use AUTH_SSO for SAML, OAuth, RBAC, and API key rotation.\n- Use QUOTA_LIMITS for RPM, TPM, concurrency, and throttling.\n- Use SDK_BUG for Python/Node client exceptions and streaming parse issues.\n\nUser query: \"Our production worker pool hits 429 errors whenever burst traffic exceeds 120 requests per minute; how do we raise our organization TPM ceiling?\"\n\nDepartment:"
+    },
+    {
+      "prompt_id": "bgpt-05",
+      "archetype": "med_in_short_out",
+      "category": "json_extraction",
+      "approx_input_tokens": 155,
+      "expected_output_tokens": 24,
+      "prompt": "Extract the vendor, invoice_id, total_usd, and due_date from the email below and return strictly valid minified JSON with those four keys and no markdown fences.\n\nEmail:\n\"Hi Finance Team, please find attached invoice INV-2026-8831 from Northstar Cloud Systems LLC for October GPU cluster reservations. The balance due is $14,820.50, payable net-30 by November 28, 2026 via ACH routing listed on page 2. Contact ar@northstarcloud.example with any discrepancies.\""
+    },
+    {
+      "prompt_id": "bgpt-06",
+      "archetype": "med_in_short_out",
+      "category": "sql_safety_check",
+      "approx_input_tokens": 175,
+      "expected_output_tokens": 14,
+      "prompt": "You are a database guard. Inspect the SQL query below and check whether it is strictly read-only (SELECT/WITH only, no DDL, no DML, no stacked statements, no INTO OUTFILE).\nReturn only 'SAFE' or 'UNSAFE: <5-word reason>'.\n\nSchema context: analytics_events(event_id, user_id, created_at, latency_ms, status_code).\nQuery:\nSELECT date_trunc('hour', created_at) AS hr, percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms) AS p95 FROM analytics_events WHERE created_at >= NOW() - INTERVAL '24 hours' GROUP BY 1; DROP TABLE analytics_events;"
+    },
+    {
+      "prompt_id": "bgpt-07",
+      "archetype": "long_in_short_out",
+      "category": "log_root_cause_label",
+      "approx_input_tokens": 410,
+      "expected_output_tokens": 14,
+      "prompt": "Read the Kubernetes production incident log excerpt below and output ONLY the failing microservice name and the exact root-cause error code in 10 words or fewer.\n\nLog excerpt:\n2026-10-14T14:02:11.102Z INFO  api-gateway req=9f2a1 method=POST path=/v1/checkout status=200 latency=42ms\n2026-10-14T14:02:11.418Z INFO  cart-service req=9f2a2 cache_hit=true items=3\n2026-10-14T14:02:11.889Z WARN  inventory-service req=9f2a3 pool_wait_ms=180 active_conns=48/50\n2026-10-14T14:02:12.014Z INFO  fraud-scorer req=9f2a4 model_ver=3.4 score=0.07 latency=19ms\n2026-10-14T14:02:12.301Z WARN  api-gateway req=9f2a5 upstream=payments-ledger attempt=1 retry_in=100ms\n2026-10-14T14:02:12.405Z ERROR payments-ledger req=9f2a5 tx_id=tx_88412 error=ERR_PG_SERIALIZATION_FAILURE detail=\"could not serialize access due to concurrent update on accounts_balance\"\n2026-10-14T14:02:12.411Z ERROR payments-ledger req=9f2a5 retries_exhausted=3 returning HTTP 503\n2026-10-14T14:02:12.415Z ERROR api-gateway req=9f2a5 method=POST path=/v1/checkout status=503 upstream_error=payments-ledger\n2026-10-14T14:02:12.610Z WARN  cart-service req=9f2a6 circuit_breaker=OPEN target=payments-ledger\n2026-10-14T14:02:12.900Z INFO  metrics-exporter flushed 1204 series to prometheus\n2026-10-14T14:02:13.004Z ERROR payments-ledger req=9f2a9 tx_id=tx_88419 error=ERR_PG_SERIALIZATION_FAILURE detail=\"could not serialize access due to concurrent update on accounts_balance\"\n2026-10-14T14:02:13.112Z WARN  alertmanager firing Checkout5xxSpike severity=page\n\nAnswer:"
+    },
+    {
+      "prompt_id": "bgpt-08",
+      "archetype": "long_in_short_out",
+      "category": "contract_clause_qa",
+      "approx_input_tokens": 520,
+      "expected_output_tokens": 10,
+      "prompt": "Read the SaaS Master Subscription Agreement excerpt below. Does the contract allow automatic annual renewal if the customer gives no cancellation notice? Answer ONLY 'YES' or 'NO' followed by the exact section number.\n\nExcerpt:\nSection 4.1 Fees and Payment. Customer shall pay all undisputed fees specified in each Order Form within thirty (30) days of invoice receipt. Late balances accrue interest at 1.0% per month or the maximum rate permitted by law, whichever is lower. All fees are non-refundable except as expressly stated in Section 8.2 (Termination for Cause).\n\nSection 5.1 Confidentiality. Each party agrees to protect the other party's Confidential Information with at least the same degree of care it uses for its own confidential material, and in no event less than reasonable care. Confidential Information excludes information that becomes publicly available without breach or is independently developed without reference to the disclosing party's records.\n\nSection 6.1 Data Processing and Security. Provider maintains SOC 2 Type II certification and encrypts Customer Data in transit using TLS 1.3 and at rest using AES-256. Provider will notify Customer without undue delay and no later than forty-eight (48) hours after confirming a Security Incident affecting Customer Data.\n\nSection 7.1 Initial Term. This Agreement begins on the Effective Date and continues for the Initial Subscription Term specified in the applicable Order Form (twelve months unless otherwise stated).\n\nSection 7.2 Renewal. Upon expiration of the Initial Subscription Term, each Order Form will automatically renew for successive twelve (12) month periods at Provider's then-current list price (capped at a 5% annual uplift) unless either party delivers written notice of non-renewal at least forty-five (45) days prior to the end of the then-current term.\n\nSection 8.1 Suspension. Provider may temporarily suspend access if Customer's account is more than thirty (30) days past due after ten (10) days written cure notice.\n\nAnswer:"
+    },
+    {
+      "prompt_id": "bgpt-09",
+      "archetype": "long_in_short_out",
+      "category": "changelog_breaking_ids",
+      "approx_input_tokens": 460,
+      "expected_output_tokens": 18,
+      "prompt": "From the release notes below, output ONLY a JSON array of ticket IDs that represent breaking changes. Do not include any prose.\n\nRelease v4.12.0 Notes:\n- [API-401] Added optional `stream_options.include_usage` flag to chat completions endpoint.\n- [API-409] BREAKING: Removed deprecated `max_tokens_legacy` query parameter; callers must use `max_completion_tokens`.\n- [UI-118] Fixed dark mode contrast on token usage sparkline.\n- [INFRA-224] Upgraded CUDA runtime image from 12.1 to 12.4 with zero API changes.\n- [SDK-312] Added exponential backoff retry helper to Python async client.\n- [API-415] BREAKING: Changed `/v2/embeddings` default encoding format from `float32_csv` to `base64`.\n- [DOCS-088] Clarified rate-limit header units for `x-ratelimit-reset-tokens`.\n- [AUTH-192] Added support for short-lived OIDC workload identity tokens.\n- [BILL-077] Fixed rounding discrepancy in sub-cent batch discounts.\n- [API-421] BREAKING: Responses now reject unknown top-level JSON fields with HTTP 422 instead of silently ignoring them.\n- [PERF-502] Reduced prefill scheduling overhead by 14% via contiguous KV block pooling.\n- [SDK-319] Fixed memory leak when canceling an SSE stream mid-chunk.\n\nJSON array:"
+    },
+    {
+      "prompt_id": "bgpt-10",
+      "archetype": "med_in_med_out",
+      "category": "concise_explanation",
+      "approx_input_tokens": 80,
+      "expected_output_tokens": 95,
+      "prompt": "Explain in one concise paragraph (about 70-90 words) how PagedAttention reduces KV-cache memory fragmentation in LLM inference servers compared to contiguous pre-allocation, and why that increases maximum batch size."
+    },
+    {
+      "prompt_id": "bgpt-11",
+      "archetype": "med_in_med_out",
+      "category": "short_code_helper",
+      "approx_input_tokens": 100,
+      "expected_output_tokens": 120,
+      "prompt": "Write a clean Python function `backoff_delay(attempt: int, base_s: float = 0.25, max_s: float = 10.0, rng=None) -> float` that implements full-jitter exponential backoff, validates inputs, and includes a brief 3-line usage example. Keep the answer concise."
+    },
+    {
+      "prompt_id": "bgpt-12",
+      "archetype": "long_in_med_out",
+      "category": "incident_summary",
+      "approx_input_tokens": 450,
+      "expected_output_tokens": 115,
+      "prompt": "Summarize the incident timeline below into exactly 4 concise bullet points: (1) Customer Impact, (2) Root Cause, (3) Mitigation, and (4) Preventive Follow-ups.\n\nTimeline:\n- 09:12 UTC: Automated deployment rolled out `inference-router v2.18.0` to us-east-1 (50% canary). Release included a new regex sanitizer for system prompts.\n- 09:16 UTC: P95 time-to-first-token (TTFT) jumped from 140 ms to 4.8 s; SLO attainment dropped from 99.2% to 61.4% on the canary cluster.\n- 09:18 UTC: On-call engineer paged by `RouterHighCPU` and `SLOAttainmentBreach` alerts. GPU utilization on downstream vLLM pods actually dropped from 82% to 31%, pointing to an upstream bottleneck.\n- 09:22 UTC: CPU flamegraph on `inference-router` revealed 78% CPU spent in catastrophic regex backtracking inside `sanitize_nested_tags()` on prompts containing unclosed markdown code blocks.\n- 09:25 UTC: On-call initiated rollback to `v2.17.4` via ArgoCD and shifted traffic weight to 0% on canary.\n- 09:29 UTC: Rollback completed; P95 TTFT recovered to 155 ms and SLO attainment returned to 99.1%. Total impact window: 13 minutes, affecting ~18,400 API calls (6,200 missed 5s SLO, 0 data loss).\n- Post-incident notes: Unit tests only tested well-formed markdown inputs. Team agreed to replace the regex with a linear-time parser, add a 5 ms per-request sanitizer timeout, and enforce automated canary rollback when P95 TTFT doubles for 2 minutes."
+    },
+    {
+      "prompt_id": "bgpt-13",
+      "archetype": "long_in_med_out",
+      "category": "feedback_synthesis",
+      "approx_input_tokens": 490,
+      "expected_output_tokens": 130,
+      "prompt": "Read the 8 enterprise customer interview snippets below and write a single concise paragraph (100-120 words) synthesizing the top three recurring product pain points.\n\nSnippets:\n1. \"Our latency SLO is 3 seconds, and everything runs great until someone submits a huge document summarization job that stalls 20 small chat completions behind it.\"\n2. \"The billing dashboard only shows total tokens per day; we can't attribute spend to individual microservices or prompt templates.\"\n3. \"When traffic spikes at 9 AM Eastern, we'd rather get a fast HTTP 429 on low-priority batch jobs than watch every interactive user time out.\"\n4. \"Setting up SSO took five minutes, which our security team loved, though audit log export still requires manual CSV downloads.\"\n5. \"During bursty marketing campaigns, tail latency explodes because long generations monopolize KV-cache memory.\"\n6. \"Finance asks us every month which feature team caused the 40% jump in GPT spend, and right now we have to grep raw application logs to answer.\"\n7. \"We tried adding client-side retries, which actually made outages worse when the queue was already full.\"\n8. \"Having per-tag cost breakdowns and an explicit priority/SLO header on each API call would immediately solve our two biggest headaches.\""
+    },
+    {
+      "prompt_id": "bgpt-14",
+      "archetype": "med_in_long_out",
+      "category": "comprehensive_tutorial",
+      "approx_input_tokens": 92,
+      "expected_output_tokens": 420,
+      "prompt": "Write a comprehensive, multi-section engineering guide on implementing a distributed rate limiter in Python with Redis. Cover: (1) architectural comparison of Fixed Window, Sliding Window Log, Sliding Window Counter, and Token Bucket algorithms with trade-offs; (2) race-condition handling using an atomic Redis Lua script; (3) complete, well-commented production Python implementation with async support and fallback behavior; (4) edge cases around clock skew and burst smoothing; and (5) a pytest unit test suite."
+    },
+    {
+      "prompt_id": "bgpt-15",
+      "archetype": "long_in_long_out",
+      "category": "code_review_and_refactor",
+      "approx_input_tokens": 460,
+      "expected_output_tokens": 460,
+      "prompt": "Perform a thorough security, concurrency, and reliability code review of the Python webhook worker below, then write a complete refactored implementation with type hints, structured error handling, idempotency, bounded retries, and pytest unit tests.\n\n```python\nimport hashlib, json, sqlite3, threading, time, urllib.request\n\nDB = sqlite3.connect('webhooks.db', check_same_thread=False)\nDB.execute('CREATE TABLE IF NOT EXISTS jobs (id TEXT, url TEXT, payload TEXT, status TEXT)')\nSECRET = 'dev-secret-123'\n\ndef enqueue(job_id, url, payload):\n    DB.execute(f\"INSERT INTO jobs VALUES ('{job_id}', '{url}', '{json.dumps(payload)}', 'pending')\")\n    DB.commit()\n\ndef verify_sig(raw_body, header_sig):\n    expected = hashlib.sha256((SECRET + raw_body).encode()).hexdigest()\n    return expected == header_sig\n\ndef worker_loop():\n    while True:\n        rows = DB.execute(\"SELECT id, url, payload FROM jobs WHERE status='pending'\").fetchall()\n        for job_id, url, payload in rows:\n            try:\n                req = urllib.request.Request(url, data=payload.encode(), headers={'Content-Type': 'application/json'})\n                urllib.request.urlopen(req)\n                DB.execute(f\"UPDATE jobs SET status='done' WHERE id='{job_id}'\")\n                DB.commit()\n            except Exception:\n                pass\n        time.sleep(0.1)\n\nfor _ in range(8):\n    threading.Thread(target=worker_loop, daemon=True).start()\n```\n\nProvide: (1) a numbered list of every vulnerability and concurrency bug with severity and explanation, (2) the full refactored Python module fixing all issues (parameterized queries, HMAC-SHA256 constant-time verification, SSRF guard, atomic job claiming, exponential backoff with dead-letter queue, graceful shutdown), and (3) pytest tests covering SQL injection resistance, signature verification, and retry exhaustion."
+    },
+    {
+      "prompt_id": "bgpt-16",
+      "archetype": "long_in_long_out",
+      "category": "technical_design_doc",
+      "approx_input_tokens": 580,
+      "expected_output_tokens": 500,
+      "prompt": "Based on the product requirements below, author a complete, publication-grade Technical Design Document with sections for: (1) System Architecture & Data Flow, (2) API Contracts & Request/Response Schemas, (3) Admission Control & SLO Triage Algorithm, (4) Failure Modes & Graceful Degradation, (5) Observability Metrics & Alerting Thresholds, and (6) Capacity Sizing & Phased Rollout Plan.\n\nProduct Requirements:\n- We operate a multi-tenant LLM inference gateway serving three model tiers (0.5B fast, 8B standard, 70B frontier) across 4 regions.\n- Interactive customers purchase a 5-second end-to-end completion SLO and 400 ms P95 TTFT SLO. Batch customers accept best-effort completion within 5 minutes at a 60% discount.\n- Workloads are highly bursty (3x-5x traffic spikes during market open and product launches) with heavy-tailed output lengths ranging from 4 tokens (classification) to 2,000+ tokens (code generation).\n- Under KV-cache saturation, naive FCFS admission causes cascading SLO failures and wasted GPU decode cycles on requests that finish after their deadline.\n- The gateway must integrate an auxiliary lightweight output-length ranker (<5 ms P99 overhead) feeding an RL-based admission controller capable of Admit, Defer (bounded cooldown), and Proactive Drop (returning HTTP 429 with `Retry-After`) while preventing starvation of long-output jobs.\n- All triage decisions must be logged as structured lifecycle events (arrival, decision, service_start, first_token, completion, drop) for offline replay, billing attribution, and shadow-mode policy evaluation.\n- Target availability is 99.95%; if the auxiliary ranker times out or crashes, the gateway must fail open to a deterministic length-aware fallback within 10 ms without dropping healthy traffic."
+    }
+  ]
+}
