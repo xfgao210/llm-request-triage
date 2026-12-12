@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 import aiohttp
 from aiohttp import web
 
-from experiments.real_admission import Actor, FEATURES, RealAdmission
+from llm_triage.backends.admission import Actor, FEATURES, RealAdmission
 from llm_triage.rl.dqn import DQN
 
 ROOT = Path(__file__).resolve().parents[1]
