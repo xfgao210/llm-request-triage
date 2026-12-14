@@ -3,17 +3,17 @@
 Use Python 3.11 or 3.12. The pipeline runs on CPU and prepares the public
 BurstGPT trace on first use. Set aside about 51 MB for the raw trace.
 
-While [PR #9](https://github.com/xfgao210/llm-request-triage/pull/9) is open, use its branch:
+Use the merged default branch (or the final submission commit/tag):
 
 ```bash
-git clone --branch hengyi/week3-repro https://github.com/xfgao210/llm-request-triage.git
+git clone https://github.com/xfgao210/llm-request-triage.git
 cd llm-request-triage
 python -m venv .venv
 ```
 
-If you already cloned the repo, run `git fetch origin`, switch to
-`hengyi/week3-repro`, and run `git pull --ff-only`. After the PR merges,
-use the default branch.
+For an existing checkout, save local work before switching branches. Use
+`git fetch origin`, `git switch main`, then `git pull --ff-only`.
+For the short, no-download grading path, use the [README quickstart](../README.md#setup).
 
 Activate the environment with `source .venv/bin/activate` on Linux or macOS.
 On Windows PowerShell, use `.\.venv\Scripts\Activate.ps1`, or run each
@@ -80,7 +80,7 @@ the separate [Week 3 instructions](../results/week3/README.md).
 
 The [Colab notebook](../notebooks/colab_burstgpt3_experiments.ipynb) runs this
 workflow and produces comparison charts and a team-results ZIP. Open it in
-Colab from the `burstgpt_3` branch, place `BurstGPT_3.csv` in Google Drive
+Colab from `main` (after the submission PR merges), place `BurstGPT_3.csv` in Google Drive
 (or choose upload), and run the setup, preparation, training, and validation
 sections. The simulation runs on CPU; a GPU runtime is not required.
 Both BurstGPT 3 notebooks now expose `DEVICE="auto"` for optional CUDA

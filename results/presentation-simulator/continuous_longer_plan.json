@@ -1,0 +1,37 @@
+{
+  "protocol": "continuous_first_test_v2",
+  "window": {
+    "split": "test",
+    "group": "mixed_traffic",
+    "start_timestamp_s": 21826530,
+    "end_timestamp_s": 22155630,
+    "name": "mixed_traffic_pilot_5485min",
+    "requests": 152125,
+    "pilot_source_minutes": 5485,
+    "selection": "continuous pilot with every request retained; default start is first nonempty bin"
+  },
+  "multiplier": 8,
+  "seed": 7,
+  "policies": [
+    "fcfs",
+    "length_aware",
+    "static_slo_aware",
+    "frozen",
+    "adapting"
+  ],
+  "source_training_record_sha256": "ee9e042c9136014a11c6ba50d5d8bf2bf51d6f385081d65c775e623cdd61a909",
+  "manifest_sha256": "3cc775d136e5ec386d71f7ed7092da046c70e2b230df83207c6a63f646e9357a",
+  "base_report_source_seconds": 300,
+  "reporting_resets_state": false,
+  "request_sampling": false,
+  "tail": "full drain only after final arrival",
+  "log_transitions": false,
+  "include_adapting": true,
+  "pilot_source_minutes": 5485,
+  "progress_interval_s": 30.0,
+  "pilot_start_timestamp_s": 21826530,
+  "online_min_simulated_seconds": 60.0,
+  "online_max_updates": null,
+  "device": "cpu",
+  "interpretation": "Exploratory reused test range, not an untouched holdout"
+}

@@ -1,5 +1,11 @@
 # Project guides
 
+- **[Start here: README setup and run instructions](../README.md#setup)** covers installation,
+  a no-download smoke test, offline charts, saved playback, live execution and basic troubleshooting.
+- [Advanced reproduction and recovery](submission_guide.md) covers experiment-specific
+  prerequisites, provenance checks, protected remote access and failed-run recovery.
+- [As-built architecture](../TECH_DESIGN.md) documents the separate simulator and real-backend protocols.
+
 ## Final results and demonstrations
 
 - [Results notebook](../notebooks/dynamic_switching_results.ipynb): six-seed results, limitations, diagnostics, and reproduction code.

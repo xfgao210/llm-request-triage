@@ -1,0 +1,450 @@
+{
+  "protocol": "compact_presentation_simulator_evidence_v1",
+  "source_receipts": [
+    {
+      "source": "colab_burstgpt3_stress/length_aware_drop02_full/stress_comparison/summary.csv",
+      "sha256": "e2260d992552ffd7837783691bf1e61179e1c00d5018326935eee07214642145",
+      "transform": "Select group=peak_heavy and multiplier=1; retain all five policies"
+    },
+    {
+      "source": "burstgpt3_proxy_switching/queue_guard_calm_surge_1h_8x_q8_v1/summary.csv",
+      "sha256": "705bff280c93013add45cdb6e58eafa903c21c936dbe7d694b9499a0fff7fc35"
+    },
+    {
+      "source": "burstgpt3_continuous/continuous_mixed_8x_busy_24h_adapting_v1/evaluation/summary.csv",
+      "sha256": "98edc279ca326ece9380dc79f57555cb6ff54efa24703421f3391a2258e46c8b"
+    },
+    {
+      "source": "burstgpt3_continuous/continuous_mixed_8x_busy_24h_adapting_v1/stability.csv",
+      "sha256": "979c2b42b53d499063c4c5ef8e8e68feff5fab125fa8b21a2b5e86e675e7ad71"
+    },
+    {
+      "source": "burstgpt3_continuous/continuous_mixed_8x_busy_24h_adapting_v1/timeline_15min.csv",
+      "sha256": "f7b9560e8b600bb59f5f91fb817aae889cdce2ea573397d452d96b3026f189c5"
+    },
+    {
+      "source": "burstgpt3_continuous/continuous_mixed_8x_busy_24h_adapting_v1/continuous_plan.json",
+      "sha256": "a4d1d614214fffb263df19ad8fc3fc220574e8bb3d2cbcd18ec4feefc685c2f1"
+    },
+    {
+      "source": "burstgpt3_continuous/continuous_mixed_8x_remaining_adapting_v1/evaluation/summary.csv",
+      "sha256": "5c7a80d319a849c3d6ede270b1060a5d7a7b49382c8b00612ba013a63af2276f"
+    },
+    {
+      "source": "burstgpt3_continuous/continuous_mixed_8x_remaining_adapting_v1/continuous_plan.json",
+      "sha256": "e0de6443a84516fd61a1576073b3d5c8ba789f55aa3c7797ee99cab3a38ce60a"
+    },
+    {
+      "source": "colab_burstgpt3_stress/length_aware_drop02_full/training_run/training/run.json",
+      "sha256": "ee9e042c9136014a11c6ba50d5d8bf2bf51d6f385081d65c775e623cdd61a909"
+    },
+    {
+      "source": "colab_burstgpt3_stress/length_aware_drop02_full/training_run/training/dqn_seed7.npz",
+      "sha256": "9cfeb07097f220f7604fba383c77f8b8c8c84ccff5778a6c0f76e97c47dc8fdf"
+    }
+  ],
+  "recorded_runs": {
+    "native": {
+      "identity": {
+        "protocol": "independent_load_stress_v2",
+        "settings": {
+          "multipliers": [
+            1,
+            4,
+            8
+          ],
+          "seeds": [
+            7
+          ],
+          "ttft_target_s": 1.0,
+          "timeline_source_bin_s": 60.0,
+          "max_requests": 30000,
+          "epsilon": 0.0,
+          "learning_rate": 1e-05,
+          "batch_size": 64,
+          "warmup": 2048,
+          "update_interval": 32,
+          "capacity": 50000,
+          "device": "auto",
+          "min_update_seconds": 1.0,
+          "min_new_outcomes": 32,
+          "max_updates": 100,
+          "evaluation_split": "test"
+        },
+        "windows": [
+          {
+            "name": "mixed_traffic",
+            "group": "mixed_traffic",
+            "split": "test",
+            "start_timestamp_s": 21826530,
+            "end_timestamp_s": 21827430,
+            "requests": 766,
+            "selection": "typical",
+            "peak_subbin_rps": 0.88
+          },
+          {
+            "name": "peak_heavy",
+            "group": "peak_heavy",
+            "split": "test",
+            "start_timestamp_s": 23442330,
+            "end_timestamp_s": 23443230,
+            "requests": 10435,
+            "selection": "burst",
+            "peak_subbin_rps": 11.893333333333333
+          }
+        ],
+        "training_record_sha256": "ee9e042c9136014a11c6ba50d5d8bf2bf51d6f385081d65c775e623cdd61a909",
+        "checkpoints": {
+          "7": "9cfeb07097f220f7604fba383c77f8b8c8c84ccff5778a6c0f76e97c47dc8fdf"
+        },
+        "runtime": {
+          "python": "3.11.18",
+          "numpy": "2.4.6",
+          "gymnasium": "1.4.0",
+          "resolved_device": "cpu"
+        },
+        "code_sha256": {
+          "src/llm_triage/__init__.py": "ca85e1fb437b740f695963a8b5f27e1dfddca04a75e9717d0266d032058736dd",
+          "src/llm_triage/evaluation/__init__.py": "7125e35dc1c0c202653e7904944224c70d2eb1da833cf77002d0e0c9d7c86f9c",
+          "src/llm_triage/evaluation/reporting.py": "61c3cab3b9002f80aa03657d2689e64ecf3dbf28f0d211eeb29433a46eb394f3",
+          "src/llm_triage/evaluation/runner.py": "f0210a9f9822d2abe30198b2639b3c00be0a77da04eb4d8cc6901e0be569e5f0",
+          "src/llm_triage/metrics/__init__.py": "06f105040442343edff152cadbe6e85d9f21a72db8f595e7c01084d8783d0a09",
+          "src/llm_triage/metrics/collector.py": "39ba27f272d4469daf5390e64e77e7860211bcace075f03ed056051bbe82159f",
+          "src/llm_triage/metrics/schemas.py": "8d7af7f69158e5e93f2737fa858ce390cd480554210aaf830d4070c155aac5f5",
+          "src/llm_triage/metrics/summary.py": "88e4e61e2889bb1db5afe8b0a708b6507e49bdbab0361bf42a72a76944268d48",
+          "src/llm_triage/rl/__init__.py": "a63fdc7ac4ddd0e4bfc1faaeb22a6decc40415c554998d38f88b7f32adde5fda",
+          "src/llm_triage/rl/devices.py": "7a3152727205970bd342ad57cc8ae2f520235954db3077d784e46fb718994cd4",
+          "src/llm_triage/rl/dqn.py": "142791ea92a801a17bb46236e0f65f571736eef164d495bed89d6150bffac120",
+          "src/llm_triage/rl/environment.py": "7fd4ff5a9ebbf0f26df360815787f114de503d6d5b39c6db525c98f6bea3196f",
+          "src/llm_triage/rl/masking.py": "bea547f29c1693eb1c3b8e55f7f08c76438ee083bbb3b2d32d9de98f6fe8c6a7",
+          "src/llm_triage/rl/observation.py": "448cc3858a2e712824a4e2f4c04c03e2e7c7c1ed9907c721f8e551129fc8dd9c",
+          "src/llm_triage/rl/rewards.py": "6411644799cac2e9962a950c211238dc8c562cd2fa54a24406582543b7856579",
+          "src/llm_triage/rl/update_schedule.py": "0f1a3c9c063e152223988ca6292ed8bda3650fd6f43aa2de9baead5ca72d3668",
+          "src/llm_triage/scheduling/__init__.py": "e37754cb8005bb8f26607b4f9d00e68f7a237f3e29167f52f6b590a719bdee53",
+          "src/llm_triage/scheduling/baselines.py": "90449418584ddedc69a177cbcd02830cc9811873a05f7cd6d8da15e785d30ebc",
+          "src/llm_triage/scheduling/fcfs.py": "8ec5d673fc0a11cf7076bb798c95ff5b005429999ad6ef761f574c669202954a",
+          "src/llm_triage/scheduling/length_aware.py": "3456ef7c00d698d06b449612bd787e5f8a631079a26124a5293f024f5d74778a",
+          "src/llm_triage/scheduling/slo_aware.py": "041ec21e00a045f5d988701bf718a5a34071466b52e0e71c96e89ba068760edd",
+          "src/llm_triage/simulation/__init__.py": "a81e733b1c7e08e8f0c51ee2ba29bcde7bc26e510fcf14964371d8f8e1e47373",
+          "src/llm_triage/simulation/baselines.py": "2285673c1e68db008b7af075301f9442e9a4eb7bde2953c15568de1e310d3bb9",
+          "src/llm_triage/simulation/callback.py": "283e8bac8f8f2464cdfaa9408c8f070e097125c4d9d85a5da000977e7e510587",
+          "src/llm_triage/simulation/engine.py": "f893d08f82dd2dc1b05285196a957d4364f126186844e29f1f331f4a2bff4e9d",
+          "src/llm_triage/simulation/hardware.py": "7ce54cc394705a29f5c2312e9583a30edb3def1b031560801abcd797d2d4ea80",
+          "src/llm_triage/simulation/profile.py": "ec3839ff9370c70fcac2f10bfe82355479cb86dcf1f4f2bc96bd421eb5e866e7",
+          "src/llm_triage/simulation/request.py": "e3697a5770ade04d17b77f37e0938f1ed8708a033c8290a4bf64275bfe3cd51e",
+          "src/llm_triage/workload/__init__.py": "e657c30842cd11d1726e621f88402b51b89a5cf3a9bbabb0889f82f65a64945c",
+          "src/llm_triage/workload/burstgpt.py": "2ce9270019e6fafe86760097db743dcf7159ff77d5359648241eff722a0796b7",
+          "src/llm_triage/workload/synthetic.py": "bdedc32b36f011cb793401ebfbd4b84f5aae6eceac6ace5157007693299ce7be",
+          "src/llm_triage/workload/time_ranges.py": "2460f8746e655685f453d0a52c52325bd6d7c3783de0b0ad11e000510b97872a",
+          "src/llm_triage/workload/transforms.py": "5943bbb639cf6326ac21bebee80177fe9773f6dcf2eb449036b43bb57c0e29df",
+          "experiments/adaptation_stress.py": "8ba3f06ad486c41df0bb01f780bf152f533a2076c7988c805d95865aa1a5a871",
+          "experiments/online_adaptation.py": "ed32628e21b1b39819d877d48c57bd030f598fe034ca436e7166a52fa6a1ac95",
+          "experiments/baseline_capacity_sweep.py": "e85fb8a448445d0ce74c74b5cb156bfeaedc6e0136accecd5278ad3e2aafe8af",
+          "experiments/train_dqn.py": "a6e13afbcf01684476726b05a99c6a813e37222995863d9a7735ea6dbba9fa64",
+          "experiments/run_pipeline.py": "0c0928c85698c6a1804fbac955d00eb8f6a29980e0fc2684a7f5565a76d58415"
+        }
+      },
+      "original_run_record_sha256": "c125865e9571c5a25ebc3c7e65c37be786e3bc33176cd843f42c894ee66e525d"
+    },
+    "switching_1h": {
+      "identity": {
+        "protocol": "input_proxy_switching_v2",
+        "windows": [
+          {
+            "name": "peak_calm_surge_1h",
+            "group": "peak_heavy",
+            "split": "test",
+            "start_timestamp_s": 23249130,
+            "end_timestamp_s": 23252730,
+            "selection": "fixed_forward_extension_of_existing_calm_surge_window",
+            "requests": 13328
+          }
+        ],
+        "multipliers": [
+          8
+        ],
+        "seed": 7,
+        "switch_config": {
+          "recent_window_s": 1.0,
+          "reference_window_s": 10.0,
+          "enter_ratio": 2.0,
+          "exit_ratio": 1.2,
+          "min_reference_rps": 1.0,
+          "min_recent_arrivals": 3,
+          "min_dwell_s": 2.0
+        },
+        "evaluation_split": "test",
+        "queue_recovery_limit": 8,
+        "max_requests": 30000,
+        "source_bin_s": 300.0,
+        "ttft_target_s": 1.0,
+        "code_sha256": {
+          "src/llm_triage/__init__.py": "ca85e1fb437b740f695963a8b5f27e1dfddca04a75e9717d0266d032058736dd",
+          "src/llm_triage/evaluation/__init__.py": "7125e35dc1c0c202653e7904944224c70d2eb1da833cf77002d0e0c9d7c86f9c",
+          "src/llm_triage/evaluation/reporting.py": "61c3cab3b9002f80aa03657d2689e64ecf3dbf28f0d211eeb29433a46eb394f3",
+          "src/llm_triage/evaluation/runner.py": "f0210a9f9822d2abe30198b2639b3c00be0a77da04eb4d8cc6901e0be569e5f0",
+          "src/llm_triage/metrics/__init__.py": "06f105040442343edff152cadbe6e85d9f21a72db8f595e7c01084d8783d0a09",
+          "src/llm_triage/metrics/collector.py": "39ba27f272d4469daf5390e64e77e7860211bcace075f03ed056051bbe82159f",
+          "src/llm_triage/metrics/schemas.py": "8d7af7f69158e5e93f2737fa858ce390cd480554210aaf830d4070c155aac5f5",
+          "src/llm_triage/metrics/summary.py": "88e4e61e2889bb1db5afe8b0a708b6507e49bdbab0361bf42a72a76944268d48",
+          "src/llm_triage/metrics/time_bins.py": "9fbaa4b791bd75bfffbe8a1c43db186ed704406aaf7b529a4a64b349f403d42a",
+          "src/llm_triage/rl/__init__.py": "9ef0998bde00d593e1c587161258f4f59a8c17545e7bf0096f69ee192610c9b1",
+          "src/llm_triage/rl/devices.py": "7a3152727205970bd342ad57cc8ae2f520235954db3077d784e46fb718994cd4",
+          "src/llm_triage/rl/dqn.py": "5194442211709e03f43d3f1688d2038ca6a23d59d08971676ab23bf2efd1529e",
+          "src/llm_triage/rl/environment.py": "663b5e5823edb8c7f701d6f5d088b6fd624c52434af43980c0900947ae60d0d5",
+          "src/llm_triage/rl/masking.py": "bea547f29c1693eb1c3b8e55f7f08c76438ee083bbb3b2d32d9de98f6fe8c6a7",
+          "src/llm_triage/rl/observation.py": "2fb8150cc82b934082dabb4345518d0ca4792bd500de891e66f1d9d632ec700a",
+          "src/llm_triage/rl/ranker.py": "42140372ea9a8a661df1e167a61c170bfa98c168048a8fbbe92c69ae28e79a51",
+          "src/llm_triage/rl/rewards.py": "6411644799cac2e9962a950c211238dc8c562cd2fa54a24406582543b7856579",
+          "src/llm_triage/rl/update_schedule.py": "0f1a3c9c063e152223988ca6292ed8bda3650fd6f43aa2de9baead5ca72d3668",
+          "src/llm_triage/scheduling/__init__.py": "4e288b5e5ac1b254b9f451d82c513409e78ac40df1e41a849689bced9629cace",
+          "src/llm_triage/scheduling/baselines.py": "90449418584ddedc69a177cbcd02830cc9811873a05f7cd6d8da15e785d30ebc",
+          "src/llm_triage/scheduling/burst_switch.py": "b383158bf0ee09d2bd95f4ad4429b06f2b5908b86edaa08861b6668803d3c34e",
+          "src/llm_triage/scheduling/fcfs.py": "8ec5d673fc0a11cf7076bb798c95ff5b005429999ad6ef761f574c669202954a",
+          "src/llm_triage/scheduling/length_aware.py": "3456ef7c00d698d06b449612bd787e5f8a631079a26124a5293f024f5d74778a",
+          "src/llm_triage/scheduling/policy_selector.py": "556dfe6f26d4a2c7d8c4296388769725902b3c453c62f0101878498d26b63453",
+          "src/llm_triage/scheduling/slo_aware.py": "041ec21e00a045f5d988701bf718a5a34071466b52e0e71c96e89ba068760edd",
+          "src/llm_triage/simulation/__init__.py": "85c6ee9a25f3e1e5ffc39f9b8bc1469f03f572eecb9ffc07bd8eb6305f696d5f",
+          "src/llm_triage/simulation/baselines.py": "2285673c1e68db008b7af075301f9442e9a4eb7bde2953c15568de1e310d3bb9",
+          "src/llm_triage/simulation/callback.py": "da55e3e92ec70bb6221d41f26eba1e0b5b915ea14b67805bb7d7d14c930ca0e6",
+          "src/llm_triage/simulation/engine.py": "ef90c8c84808fa876815fa2b5996d87c54f2816046565cd40f8c94245088abe5",
+          "src/llm_triage/simulation/hardware.py": "7ce54cc394705a29f5c2312e9583a30edb3def1b031560801abcd797d2d4ea80",
+          "src/llm_triage/simulation/profile.py": "ec3839ff9370c70fcac2f10bfe82355479cb86dcf1f4f2bc96bd421eb5e866e7",
+          "src/llm_triage/simulation/request.py": "3bd4a082d0f070202cc3bdd6823ec579cddd2a4a0e79af893f53c272a8671832",
+          "src/llm_triage/workload/__init__.py": "632abd2e9ef35d2afaa216b0896c0f2d41c044beed62b44ef627fa426d6d7ada",
+          "src/llm_triage/workload/burstgpt.py": "2ce9270019e6fafe86760097db743dcf7159ff77d5359648241eff722a0796b7",
+          "src/llm_triage/workload/burstgpt_prompts.py": "995c3596fcd165be4674667dfb7bf31f8dd64e1cc1cf4e57ebb2464bcbee9423",
+          "src/llm_triage/workload/synthetic.py": "bdedc32b36f011cb793401ebfbd4b84f5aae6eceac6ace5157007693299ce7be",
+          "src/llm_triage/workload/time_ranges.py": "2460f8746e655685f453d0a52c52325bd6d7c3783de0b0ad11e000510b97872a",
+          "src/llm_triage/workload/transforms.py": "5943bbb639cf6326ac21bebee80177fe9773f6dcf2eb449036b43bb57c0e29df",
+          "experiments/proxy_switching.py": "55fba8c78071339d37dd6b1d892631549ddb5ffc67ad47bcd52e4179f45d4f63",
+          "experiments/adaptation_stress.py": "405e7dd0ead97f7cb538523792430a68cbc5bd983b423e390a055b9fb3f74e5a",
+          "experiments/baseline_capacity_sweep.py": "f5b0d90547f0fbe2b606dd62b5aaafe8837ce613be5174be24fbda9e90a6e971",
+          "experiments/train_dqn.py": "0c0801983ca4c516133555c8503d5136bf4ebf20523f3838b277c6702991f9d1",
+          "experiments/run_pipeline.py": "9aca8affc986c8c139c50b612858d1cf2ce374a027096a82b58e06a54d3c9203",
+          "experiments/replay_progress.py": "4f5238a643763d36bcf311f1253beb2393c6729e509ddf54eb753ef5f82badbf"
+        },
+        "python": "3.11.18",
+        "numpy": "2.4.6",
+        "input_sha256": [
+          "3cc775d136e5ec386d71f7ed7092da046c70e2b230df83207c6a63f646e9357a",
+          "9cfeb07097f220f7604fba383c77f8b8c8c84ccff5778a6c0f76e97c47dc8fdf",
+          "e2f16bde14cf271705d989b6bf0774defffb4f3a3b1cdd4132487be4028e9b7f",
+          "ee9e042c9136014a11c6ba50d5d8bf2bf51d6f385081d65c775e623cdd61a909"
+        ]
+      },
+      "original_run_record_sha256": "57f4e62593ce87b21a4b0616d71fedd6fca69cc125d72dbff87822a35de14c1f"
+    },
+    "continuous_24h": {
+      "identity": {
+        "protocol": "independent_load_stress_v2",
+        "settings": {
+          "multipliers": [
+            8
+          ],
+          "seeds": [
+            7
+          ],
+          "ttft_target_s": 1.0,
+          "timeline_source_bin_s": 300,
+          "max_requests": 60274,
+          "epsilon": 0.0,
+          "learning_rate": 1e-05,
+          "batch_size": 64,
+          "warmup": 2048,
+          "update_interval": 32,
+          "capacity": 50000,
+          "device": "cpu",
+          "min_update_seconds": 60.0,
+          "min_new_outcomes": 32,
+          "max_updates": null,
+          "evaluation_split": "test",
+          "policies": [
+            "fcfs",
+            "length_aware",
+            "static_slo_aware",
+            "frozen",
+            "adapting"
+          ],
+          "log_transitions": false,
+          "progress_interval_s": 30.0
+        },
+        "windows": [
+          {
+            "split": "test",
+            "group": "mixed_traffic",
+            "start_timestamp_s": 21826530,
+            "end_timestamp_s": 21912930,
+            "name": "mixed_traffic_pilot_1440min",
+            "requests": 60274,
+            "pilot_source_minutes": 1440,
+            "selection": "continuous pilot with every request retained; default start is first nonempty bin"
+          }
+        ],
+        "training_record_sha256": "ee9e042c9136014a11c6ba50d5d8bf2bf51d6f385081d65c775e623cdd61a909",
+        "checkpoints": {
+          "7": "9cfeb07097f220f7604fba383c77f8b8c8c84ccff5778a6c0f76e97c47dc8fdf"
+        },
+        "runtime": {
+          "python": "3.11.18",
+          "numpy": "2.4.6",
+          "gymnasium": "1.4.0",
+          "resolved_device": "cpu"
+        },
+        "code_sha256": {
+          "src/llm_triage/__init__.py": "ca85e1fb437b740f695963a8b5f27e1dfddca04a75e9717d0266d032058736dd",
+          "src/llm_triage/evaluation/__init__.py": "7125e35dc1c0c202653e7904944224c70d2eb1da833cf77002d0e0c9d7c86f9c",
+          "src/llm_triage/evaluation/reporting.py": "61c3cab3b9002f80aa03657d2689e64ecf3dbf28f0d211eeb29433a46eb394f3",
+          "src/llm_triage/evaluation/runner.py": "f0210a9f9822d2abe30198b2639b3c00be0a77da04eb4d8cc6901e0be569e5f0",
+          "src/llm_triage/metrics/__init__.py": "06f105040442343edff152cadbe6e85d9f21a72db8f595e7c01084d8783d0a09",
+          "src/llm_triage/metrics/collector.py": "39ba27f272d4469daf5390e64e77e7860211bcace075f03ed056051bbe82159f",
+          "src/llm_triage/metrics/schemas.py": "8d7af7f69158e5e93f2737fa858ce390cd480554210aaf830d4070c155aac5f5",
+          "src/llm_triage/metrics/summary.py": "88e4e61e2889bb1db5afe8b0a708b6507e49bdbab0361bf42a72a76944268d48",
+          "src/llm_triage/rl/__init__.py": "a63fdc7ac4ddd0e4bfc1faaeb22a6decc40415c554998d38f88b7f32adde5fda",
+          "src/llm_triage/rl/devices.py": "7a3152727205970bd342ad57cc8ae2f520235954db3077d784e46fb718994cd4",
+          "src/llm_triage/rl/dqn.py": "142791ea92a801a17bb46236e0f65f571736eef164d495bed89d6150bffac120",
+          "src/llm_triage/rl/environment.py": "7b07f039ea2a48738ca1d80a226611f1d9999ed4fff7561b9ee234010f27cabc",
+          "src/llm_triage/rl/masking.py": "bea547f29c1693eb1c3b8e55f7f08c76438ee083bbb3b2d32d9de98f6fe8c6a7",
+          "src/llm_triage/rl/observation.py": "448cc3858a2e712824a4e2f4c04c03e2e7c7c1ed9907c721f8e551129fc8dd9c",
+          "src/llm_triage/rl/rewards.py": "6411644799cac2e9962a950c211238dc8c562cd2fa54a24406582543b7856579",
+          "src/llm_triage/rl/update_schedule.py": "0f1a3c9c063e152223988ca6292ed8bda3650fd6f43aa2de9baead5ca72d3668",
+          "src/llm_triage/scheduling/__init__.py": "e37754cb8005bb8f26607b4f9d00e68f7a237f3e29167f52f6b590a719bdee53",
+          "src/llm_triage/scheduling/baselines.py": "90449418584ddedc69a177cbcd02830cc9811873a05f7cd6d8da15e785d30ebc",
+          "src/llm_triage/scheduling/fcfs.py": "8ec5d673fc0a11cf7076bb798c95ff5b005429999ad6ef761f574c669202954a",
+          "src/llm_triage/scheduling/length_aware.py": "3456ef7c00d698d06b449612bd787e5f8a631079a26124a5293f024f5d74778a",
+          "src/llm_triage/scheduling/slo_aware.py": "041ec21e00a045f5d988701bf718a5a34071466b52e0e71c96e89ba068760edd",
+          "src/llm_triage/simulation/__init__.py": "a81e733b1c7e08e8f0c51ee2ba29bcde7bc26e510fcf14964371d8f8e1e47373",
+          "src/llm_triage/simulation/baselines.py": "2285673c1e68db008b7af075301f9442e9a4eb7bde2953c15568de1e310d3bb9",
+          "src/llm_triage/simulation/callback.py": "283e8bac8f8f2464cdfaa9408c8f070e097125c4d9d85a5da000977e7e510587",
+          "src/llm_triage/simulation/engine.py": "449c4744ff0a815df9f220bce7693d637d489bf1718c120f9a98bfd6e36d7659",
+          "src/llm_triage/simulation/hardware.py": "7ce54cc394705a29f5c2312e9583a30edb3def1b031560801abcd797d2d4ea80",
+          "src/llm_triage/simulation/profile.py": "ec3839ff9370c70fcac2f10bfe82355479cb86dcf1f4f2bc96bd421eb5e866e7",
+          "src/llm_triage/simulation/request.py": "e3697a5770ade04d17b77f37e0938f1ed8708a033c8290a4bf64275bfe3cd51e",
+          "src/llm_triage/workload/__init__.py": "e657c30842cd11d1726e621f88402b51b89a5cf3a9bbabb0889f82f65a64945c",
+          "src/llm_triage/workload/burstgpt.py": "2ce9270019e6fafe86760097db743dcf7159ff77d5359648241eff722a0796b7",
+          "src/llm_triage/workload/synthetic.py": "bdedc32b36f011cb793401ebfbd4b84f5aae6eceac6ace5157007693299ce7be",
+          "src/llm_triage/workload/time_ranges.py": "2460f8746e655685f453d0a52c52325bd6d7c3783de0b0ad11e000510b97872a",
+          "src/llm_triage/workload/transforms.py": "5943bbb639cf6326ac21bebee80177fe9773f6dcf2eb449036b43bb57c0e29df",
+          "experiments/adaptation_stress.py": "0da5bde26c1696e32dcb3eddfb0c10348e2182606f8fa4ff5c40f98fd4dfd0eb",
+          "experiments/online_adaptation.py": "f7580008bfbfb01c2311e808cda44a1732d25c7c13afa6f0b1047b587756fefd",
+          "experiments/baseline_capacity_sweep.py": "f5b0d90547f0fbe2b606dd62b5aaafe8837ce613be5174be24fbda9e90a6e971",
+          "experiments/train_dqn.py": "a6e13afbcf01684476726b05a99c6a813e37222995863d9a7735ea6dbba9fa64",
+          "experiments/run_pipeline.py": "0c0928c85698c6a1804fbac955d00eb8f6a29980e0fc2684a7f5565a76d58415",
+          "experiments/replay_progress.py": "4f5238a643763d36bcf311f1253beb2393c6729e509ddf54eb753ef5f82badbf"
+        }
+      },
+      "original_run_record_sha256": "1facfc307198ac2fb605377a325b83d53c1d71c7da5908919844d5af73679ec0"
+    },
+    "continuous_longer": {
+      "identity": {
+        "protocol": "independent_load_stress_v2",
+        "settings": {
+          "multipliers": [
+            8
+          ],
+          "seeds": [
+            7
+          ],
+          "ttft_target_s": 1.0,
+          "timeline_source_bin_s": 300,
+          "max_requests": 152125,
+          "epsilon": 0.0,
+          "learning_rate": 1e-05,
+          "batch_size": 64,
+          "warmup": 2048,
+          "update_interval": 32,
+          "capacity": 50000,
+          "device": "cpu",
+          "min_update_seconds": 60.0,
+          "min_new_outcomes": 32,
+          "max_updates": null,
+          "evaluation_split": "test",
+          "policies": [
+            "fcfs",
+            "length_aware",
+            "static_slo_aware",
+            "frozen",
+            "adapting"
+          ],
+          "log_transitions": false,
+          "progress_interval_s": 30.0
+        },
+        "windows": [
+          {
+            "split": "test",
+            "group": "mixed_traffic",
+            "start_timestamp_s": 21826530,
+            "end_timestamp_s": 22155630,
+            "name": "mixed_traffic_pilot_5485min",
+            "requests": 152125,
+            "pilot_source_minutes": 5485,
+            "selection": "continuous pilot with every request retained; default start is first nonempty bin"
+          }
+        ],
+        "training_record_sha256": "ee9e042c9136014a11c6ba50d5d8bf2bf51d6f385081d65c775e623cdd61a909",
+        "checkpoints": {
+          "7": "9cfeb07097f220f7604fba383c77f8b8c8c84ccff5778a6c0f76e97c47dc8fdf"
+        },
+        "runtime": {
+          "python": "3.11.18",
+          "numpy": "2.4.6",
+          "gymnasium": "1.4.0",
+          "resolved_device": "cpu"
+        },
+        "code_sha256": {
+          "src/llm_triage/__init__.py": "ca85e1fb437b740f695963a8b5f27e1dfddca04a75e9717d0266d032058736dd",
+          "src/llm_triage/evaluation/__init__.py": "7125e35dc1c0c202653e7904944224c70d2eb1da833cf77002d0e0c9d7c86f9c",
+          "src/llm_triage/evaluation/reporting.py": "61c3cab3b9002f80aa03657d2689e64ecf3dbf28f0d211eeb29433a46eb394f3",
+          "src/llm_triage/evaluation/runner.py": "f0210a9f9822d2abe30198b2639b3c00be0a77da04eb4d8cc6901e0be569e5f0",
+          "src/llm_triage/metrics/__init__.py": "06f105040442343edff152cadbe6e85d9f21a72db8f595e7c01084d8783d0a09",
+          "src/llm_triage/metrics/collector.py": "39ba27f272d4469daf5390e64e77e7860211bcace075f03ed056051bbe82159f",
+          "src/llm_triage/metrics/schemas.py": "8d7af7f69158e5e93f2737fa858ce390cd480554210aaf830d4070c155aac5f5",
+          "src/llm_triage/metrics/summary.py": "88e4e61e2889bb1db5afe8b0a708b6507e49bdbab0361bf42a72a76944268d48",
+          "src/llm_triage/rl/__init__.py": "a63fdc7ac4ddd0e4bfc1faaeb22a6decc40415c554998d38f88b7f32adde5fda",
+          "src/llm_triage/rl/devices.py": "7a3152727205970bd342ad57cc8ae2f520235954db3077d784e46fb718994cd4",
+          "src/llm_triage/rl/dqn.py": "142791ea92a801a17bb46236e0f65f571736eef164d495bed89d6150bffac120",
+          "src/llm_triage/rl/environment.py": "7b07f039ea2a48738ca1d80a226611f1d9999ed4fff7561b9ee234010f27cabc",
+          "src/llm_triage/rl/masking.py": "bea547f29c1693eb1c3b8e55f7f08c76438ee083bbb3b2d32d9de98f6fe8c6a7",
+          "src/llm_triage/rl/observation.py": "448cc3858a2e712824a4e2f4c04c03e2e7c7c1ed9907c721f8e551129fc8dd9c",
+          "src/llm_triage/rl/rewards.py": "6411644799cac2e9962a950c211238dc8c562cd2fa54a24406582543b7856579",
+          "src/llm_triage/rl/update_schedule.py": "0f1a3c9c063e152223988ca6292ed8bda3650fd6f43aa2de9baead5ca72d3668",
+          "src/llm_triage/scheduling/__init__.py": "e37754cb8005bb8f26607b4f9d00e68f7a237f3e29167f52f6b590a719bdee53",
+          "src/llm_triage/scheduling/baselines.py": "90449418584ddedc69a177cbcd02830cc9811873a05f7cd6d8da15e785d30ebc",
+          "src/llm_triage/scheduling/fcfs.py": "8ec5d673fc0a11cf7076bb798c95ff5b005429999ad6ef761f574c669202954a",
+          "src/llm_triage/scheduling/length_aware.py": "3456ef7c00d698d06b449612bd787e5f8a631079a26124a5293f024f5d74778a",
+          "src/llm_triage/scheduling/slo_aware.py": "041ec21e00a045f5d988701bf718a5a34071466b52e0e71c96e89ba068760edd",
+          "src/llm_triage/simulation/__init__.py": "a81e733b1c7e08e8f0c51ee2ba29bcde7bc26e510fcf14964371d8f8e1e47373",
+          "src/llm_triage/simulation/baselines.py": "2285673c1e68db008b7af075301f9442e9a4eb7bde2953c15568de1e310d3bb9",
+          "src/llm_triage/simulation/callback.py": "283e8bac8f8f2464cdfaa9408c8f070e097125c4d9d85a5da000977e7e510587",
+          "src/llm_triage/simulation/engine.py": "449c4744ff0a815df9f220bce7693d637d489bf1718c120f9a98bfd6e36d7659",
+          "src/llm_triage/simulation/hardware.py": "7ce54cc394705a29f5c2312e9583a30edb3def1b031560801abcd797d2d4ea80",
+          "src/llm_triage/simulation/profile.py": "ec3839ff9370c70fcac2f10bfe82355479cb86dcf1f4f2bc96bd421eb5e866e7",
+          "src/llm_triage/simulation/request.py": "e3697a5770ade04d17b77f37e0938f1ed8708a033c8290a4bf64275bfe3cd51e",
+          "src/llm_triage/workload/__init__.py": "e657c30842cd11d1726e621f88402b51b89a5cf3a9bbabb0889f82f65a64945c",
+          "src/llm_triage/workload/burstgpt.py": "2ce9270019e6fafe86760097db743dcf7159ff77d5359648241eff722a0796b7",
+          "src/llm_triage/workload/synthetic.py": "bdedc32b36f011cb793401ebfbd4b84f5aae6eceac6ace5157007693299ce7be",
+          "src/llm_triage/workload/time_ranges.py": "2460f8746e655685f453d0a52c52325bd6d7c3783de0b0ad11e000510b97872a",
+          "src/llm_triage/workload/transforms.py": "5943bbb639cf6326ac21bebee80177fe9773f6dcf2eb449036b43bb57c0e29df",
+          "experiments/adaptation_stress.py": "0da5bde26c1696e32dcb3eddfb0c10348e2182606f8fa4ff5c40f98fd4dfd0eb",
+          "experiments/online_adaptation.py": "f7580008bfbfb01c2311e808cda44a1732d25c7c13afa6f0b1047b587756fefd",
+          "experiments/baseline_capacity_sweep.py": "f5b0d90547f0fbe2b606dd62b5aaafe8837ce613be5174be24fbda9e90a6e971",
+          "experiments/train_dqn.py": "a6e13afbcf01684476726b05a99c6a813e37222995863d9a7735ea6dbba9fa64",
+          "experiments/run_pipeline.py": "0c0928c85698c6a1804fbac955d00eb8f6a29980e0fc2684a7f5565a76d58415",
+          "experiments/replay_progress.py": "4f5238a643763d36bcf311f1253beb2393c6729e509ddf54eb753ef5f82badbf"
+        }
+      },
+      "original_run_record_sha256": "5d068f0337fe469726e9bd9fc603d7c30f65ff510f42f8ae68723acab99425e1"
+    }
+  },
+  "checkpoint": {
+    "episode": 4,
+    "seed": 7,
+    "sha256": "9cfeb07097f220f7604fba383c77f8b8c8c84ccff5778a6c0f76e97c47dc8fdf",
+    "validation_attainment": 0.9363918637274553
+  },
+  "source_csv_sha256": "2299986a07388aa303ec2c41d1131e756db650a39ed6ef9dfe7cc3d7f9a43b8f",
+  "original_manifest_sha256": "3cc775d136e5ec386d71f7ed7092da046c70e2b230df83207c6a63f646e9357a",
+  "selected_trace_sha256": "e2f16bde14cf271705d989b6bf0774defffb4f3a3b1cdd4132487be4028e9b7f",
+  "scope": "Historical simulator results, seed 7, exploratory reused test data. No new simulation, training, GPU execution or semantic-ranker evaluation.",
+  "reproduction_limit": "Charts and tables regenerate offline. Exact historical replay also requires original prepared data/run provenance; it is not bundled."
+}

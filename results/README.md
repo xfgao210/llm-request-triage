@@ -37,6 +37,10 @@ for provenance rather than presented as additional successful evaluations.
 
 ## Simulation studies
 
+- **[Presentation simulator evidence](presentation-simulator/README.md)**: native-load,
+  24-hour, one-hour switching and longer-replay controls, with checksums and an
+  offline chart command. Includes the full five-policy comparison and latency caveats.
+
 - [Scheduling pilots](scheduling-study/README.md).
 - [BurstGPT 3 confirmation](burstgpt3-confirmation/README.md).
 - [KV-pressure comparison](kv-pressure-study/README.md).

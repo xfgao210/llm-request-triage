@@ -81,6 +81,72 @@ def test_invalid_config(options):
         BurstSwitchConfig(**options)
 
 
+def test_queue_guard_holds_after_rate_recovers_and_preserves_original_switch():
+    original = BurstSwitchScheduler(DropPolicy())
+    guarded = BurstSwitchScheduler(DropPolicy(), exit_queue_threshold=8)
+    for switch in (original, guarded):
+        for time in range(11):
+            switch.observe_arrival(time)
+        for time in (11, 11, 11):
+            switch.observe_arrival(time)
+        switch.decide(replace(snapshot(11), total_waiting_count=100))
+        assert switch.mode == "custom"
+    # Only one eligible candidate, but 99 more can be in cooldown. A recovered
+    # arrival ratio is not sufficient while this total backlog remains high.
+    state = replace(snapshot(13), total_waiting_count=100)
+    assert original.decide(state).action is Action.ADMIT
+    assert guarded.decide(state).action is Action.DROP
+    assert guarded.queue_guard_holds == 1
+    assert guarded.decide(replace(state, now=14, total_waiting_count=8)).action is Action.ADMIT
+    assert guarded.switches[-1]["total_waiting_count"] == 8
+    assert guarded.switches[-1]["exit_queue_threshold"] == 8
+    assert "total_waiting_count" not in original.switches[-1]  # Legacy trace unchanged.
+    guarded.reset_episode()
+    assert guarded.queue_guard_holds == 0 and guarded.switches == []
+
+
+def test_queue_recovery_still_requires_low_ratio_and_minimum_dwell():
+    switch = BurstSwitchScheduler(DropPolicy(), exit_queue_threshold=1)
+    for time in (11, 11, 11):
+        switch.observe_arrival(time)
+    state = replace(snapshot(11), total_waiting_count=1)
+    switch.decide(state)
+    assert switch.mode == "custom"
+    switch.decide(replace(state, now=12.1))  # Low ratio, but dwell not met.
+    assert switch.mode == "custom"
+    for time in (13, 13, 13):
+        switch.observe_arrival(time)
+    switch.decide(replace(state, now=13))  # Queue low, rate still high.
+    assert switch.mode == "custom"
+    switch.decide(replace(state, now=14.1))
+    assert switch.mode == "fcfs"
+
+
+@pytest.mark.parametrize("value", [0, -1, True, 1.5])
+def test_invalid_queue_recovery_limit(value):
+    with pytest.raises(ValueError, match="positive integer"):
+        BurstSwitchScheduler(DropPolicy(), exit_queue_threshold=value)
+
+
+def test_queue_guard_refuses_missing_total_instead_of_using_eligible_count():
+    switch = BurstSwitchScheduler(DropPolicy(), exit_queue_threshold=8)
+    with pytest.raises(ValueError, match="total_waiting_count"):
+        switch.decide(replace(snapshot(0), total_waiting_count=None))
+
+
+def test_total_waiting_includes_deferred_requests_but_not_future_arrivals():
+    from llm_triage.simulation import Decision
+    kernel = TriageKernel(defer_retry_s=.25)
+    first = kernel.reset([Request("a", 0, 16, 2, 5), Request("b", 0, 16, 2, 5),
+                          Request("future", 100, 16, 2, 105)])
+    assert first.queue_length == first.total_waiting_count == 2
+    kernel.apply(Decision("a", Action.DEFER))
+    second = kernel.snapshot()
+    assert second.queue_length == 1
+    assert second.total_waiting_count == 2
+    assert [v.request_id for v in second.queue_requests] == ["b"]
+
+
 def test_evaluation_includes_fixed_and_switching_dqn_with_paired_cohorts():
     from experiments.train_dqn import evaluate
     from llm_triage.rl.dqn import DQN

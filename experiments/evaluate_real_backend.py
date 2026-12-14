@@ -9,7 +9,7 @@ import random
 
 import aiohttp
 
-from experiments.real_admission import FEATURES, RealAdmission
+from llm_triage.backends.admission import FEATURES, RealAdmission
 from experiments.train_real_backend import Training, scaled, write_json
 from llm_triage.rl.dqn import DQN
 

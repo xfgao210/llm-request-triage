@@ -6,7 +6,7 @@ import time
 
 import aiohttp
 
-from experiments.real_admission import RealAdmission, Actor, FEATURES
+from llm_triage.backends.admission import RealAdmission, Actor, FEATURES
 from experiments.train_real_backend import scaled
 from llm_triage.rl.dqn import DQN, ReplayBuffer
 

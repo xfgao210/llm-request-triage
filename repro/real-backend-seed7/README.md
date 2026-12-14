@@ -108,7 +108,7 @@ Run from the repository root or the root of the extracted ZIP:
 
 ```sh
 python repro/real-backend-seed7/verify.py
-python repro/real-backend-seed7/report.py
+python repro/real-backend-seed7/report.py --six-seeds
 ```
 
 These commands only verify and read saved results. They do not call a model,

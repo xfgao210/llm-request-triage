@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install package
-        run: python -m pip install -e ".[dev,rl,analysis,selector,backend]" pandas ipython
+        run: python -m pip install -e ".[submission]"
       - name: Run tests
         run: python -m pytest -q
       - name: Smoke-test synthetic baseline runner
@@ -27,4 +27,14 @@ jobs:
           --duration 5
           --requests 10
           --output-dir results/runs/ci-synthetic
+      - name: Verify saved evidence
+        run: |
+          python repro/real-backend-seed7/verify.py
+          python dashboard/check_data.py
+          python scripts/render_submission_results.py --output results/runs/ci-presentation
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Verify dashboard assets
+        run: node dashboard/validate.mjs
 

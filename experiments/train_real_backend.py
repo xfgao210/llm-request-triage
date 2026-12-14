@@ -17,7 +17,7 @@ import time
 import aiohttp
 import numpy as np
 
-from experiments.real_admission import RealAdmission, Actor, FEATURES
+from llm_triage.backends.admission import RealAdmission, Actor, FEATURES
 from llm_triage.rl.dqn import DQN, ReplayBuffer
 from llm_triage.rl.environment import ACTIONS
 
